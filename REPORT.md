@@ -6,7 +6,7 @@
 - **Курс:** Кросплатформні засоби програмування
 - **Виконав:** Майструк Б. М., група КІ-302, підгрупа 1
 - **Варіант:** 15 — «Доставлення посилок»
-- **Операційна система:** Windows (перевірка також на Ubuntu та macOS через GitHub Actions)
+- **Операційна система:** Windows; локально JDK 25 (Temurin) з `maven.compiler.release = 21`, у CI — JDK 21 на Ubuntu, Windows і macOS
 - **Рівень виконання:** 3 — повний цикл
 
 ## 2. Мета роботи
@@ -79,7 +79,7 @@ data/input.csv ─► FileReport.readLines ─► ParcelProcessor.process
 | Компонент | Налаштування |
 |-----------|--------------|
 | Координати | `ua.lpnu.kzp:cppt-labs:1.0.0` |
-| Java | `maven.compiler.release = 21`, кодування UTF-8 |
+| Java | `maven.compiler.release = 21`, кодування UTF-8; локально зібрано на JDK 25 (компілятор видає байт-код і API рівно Java 21), у CI — JDK 21 |
 | Maven Wrapper | Maven 3.9.11, скрипти `mvnw` / `mvnw.cmd` у репозиторії |
 | Тести | `org.junit.jupiter:junit-jupiter:5.12.2`, `scope = test` |
 | Статичний аналіз | `spotbugs-maven-plugin 4.9.7.0`, ціль `check` у фазі `verify`, `effort = Max`, `threshold = Medium` |
@@ -187,23 +187,38 @@ java -jar target\cppt-labs-1.0.0.jar --version
 java -jar target\cppt-labs-1.0.0.jar
 ```
 
-Результат локально _(звірте з власним запуском)_: `Tests run: 34, Failures: 0, Errors: 0, Skipped: 0`, SpotBugs — `BugInstance size is 0`, `BUILD SUCCESS`.
+Результат локально (Windows, JDK 25): `Tests run: 34, Failures: 0, Errors: 0, Skipped: 0`, SpotBugs — `BugInstance size is 0`, `No errors/warnings found`, `BUILD SUCCESS`.
 
 Рівень 3:
 
 - GitHub Actions: https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions
-- Фінальний успішний запуск CI: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/<id>`
-- Артефакти: `jar-ubuntu-latest-<N>`, `jar-windows-latest-<N>`, `jar-macos-latest-<N>` (сторінка запуску CI, розділ Artifacts)
+- Фінальний успішний запуск CI (CI #4, тег `v1.0.0`, коміт `b172b6c`): https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/48087963056
+- Артефакти: `jar-ubuntu-latest-4`, `jar-windows-latest-4`, `jar-macos-latest-4` (https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/48087963056, розділ Artifacts)
 - Версія: `1.0.0`; Git-тег: https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/releases/tag/v1.0.0
-- `--version` для JAR з артефакту CI: `1.0.0+<N>`
-
-_Таблицю заповнено за очікуваним результатом. Звірте її з фактичним запуском CI._
+- `--version` для JAR з артефакту `jar-windows-latest-4`: `1.0.0+4`
 
 | ОС             | verify | тести | SpotBugs | JAR |
 |----------------|--------|-------|----------|-----|
 | ubuntu-latest  | ✅     | 34/34 | 0        | ✅  |
 | windows-latest | ✅     | 34/34 | 0        | ✅  |
 | macos-latest   | ✅     | 34/34 | 0        | ✅  |
+
+Історія запусків CI:
+
+| Запуск | Подія | Результат |
+|--------|-------|-----------|
+| CI #1 | push гілки `lab01` | ✅ |
+| CI #2 | Pull Request #10 | ✅ |
+| CI #3 | merge у `main` | ❌ → ✅ після перезапуску |
+| CI #4 | push тега `v1.0.0` | ✅ |
+
+CI #3 спершу завершився з помилкою, хоча код був той самий, що в CI #2 і CI #4. Ubuntu і Windows
+пройшли, а job `verify (macos-latest)` не стартував: GitHub повідомив «The job was not acquired by
+Runner of type hosted even after multiple attempts» та «Internal server error». Це збій
+інфраструктури GitHub, а не проєкту. Після **Re-run failed jobs** запуск пройшов успішно.
+
+Попередження «Node.js 20 is deprecated» у CI стосуються версій `actions/*@v4`, указаних у
+методичних вказівках, і не впливають на результат.
 
 ## 9. Документація
 
