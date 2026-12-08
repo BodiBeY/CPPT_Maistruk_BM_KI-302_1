@@ -1,0 +1,127 @@
+package ua.lpnu.kzp;
+
+import java.io.IOException;
+import java.io.PrintStream;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.util.List;
+
+/**
+ * Точка входу консольної програми «Доставлення посилок» (варіант 15).
+ *
+ * <p>Режими: {@code --help}, {@code --version} і звичайний запуск з
+ * необов'язковими {@code --input <файл>} та {@code --output <файл>}.
+ */
+public final class Main {
+
+    /** Код завершення: успіх. */
+    public static final int EXIT_OK = 0;
+    /** Код завершення: вхідний файл неможливо прочитати або звіт неможливо записати. */
+    public static final int EXIT_IO_ERROR = 1;
+    /** Код завершення: неправильні аргументи командного рядка. */
+    public static final int EXIT_USAGE = 2;
+    /** Код завершення: у файлі немає жодного коректного запису. */
+    public static final int EXIT_NO_VALID_RECORDS = 3;
+
+    private static final Path DEFAULT_INPUT = Path.of("data", "input.csv");
+    private static final Path DEFAULT_OUTPUT = Path.of("out", "report.txt");
+
+    private static final String USAGE = """
+            Використання: java -jar cppt-labs-1.0.0.jar [--help] [--version] [--input <файл>] [--output <файл>]
+              --help            показати цю довідку
+              --version         показати версію і номер збірки
+              --input <файл>    вхідний CSV (за замовчуванням data/input.csv)
+              --output <файл>   файл звіту (за замовчуванням out/report.txt)
+            Формат рядка: id;weightKg;city;deliveryDays;express
+            Приклад:      UA-1001;2.50;Львів;2;false""";
+
+    /* Забороняє створення екземплярів службового класу. */
+    private Main() {
+    }
+
+    /**
+     * Запускає програму і завершує процес із кодом, відмінним від 0, у разі помилки.
+     *
+     * @param args аргументи командного рядка
+     */
+    public static void main(String[] args) {
+        int exitCode = run(args, System.out, System.err);
+        if (exitCode != EXIT_OK) {
+            System.exit(exitCode);
+        }
+    }
+
+    /**
+     * Виконує програму з указаними потоками виводу; метод зручно викликати з тестів.
+     *
+     * @param args аргументи командного рядка
+     * @param out потік для звіту та довідки
+     * @param err потік для повідомлень про помилки
+     * @return код завершення ({@link #EXIT_OK}, {@link #EXIT_IO_ERROR},
+     *         {@link #EXIT_USAGE} або {@link #EXIT_NO_VALID_RECORDS})
+     */
+    public static int run(String[] args, PrintStream out, PrintStream err) {
+        // --version перевіряється першим, до розбору інших аргументів.
+        if (args.length == 1 && "--version".equals(args[0])) {
+            out.printf("%s%n", BuildInfo.version());
+            return EXIT_OK;
+        }
+
+        Path input = DEFAULT_INPUT;
+        Path output = DEFAULT_OUTPUT;
+        for (int i = 0; i < args.length; i++) {
+            String arg = args[i];
+            switch (arg) {
+                case "--help" -> {
+                    out.printf("%s%n", USAGE);
+                    return EXIT_OK;
+                }
+                case "--input", "--output" -> {
+                    if (i + 1 >= args.length || args[i + 1].isBlank()) {
+                        err.printf("Помилка: після %s потрібно вказати шлях до файла%n", arg);
+                        return EXIT_USAGE;
+                    }
+                    i++;
+                    if ("--input".equals(arg)) {
+                        input = Path.of(args[i]);
+                    } else {
+                        output = Path.of(args[i]);
+                    }
+                }
+                default -> {
+                    err.printf("Помилка: невідомий аргумент '%s'%n%s%n", arg, USAGE);
+                    return EXIT_USAGE;
+                }
+            }
+        }
+        return process(input, output, out, err);
+    }
+
+    /* Читає вхід, обчислює показники, друкує й зберігає один і той самий текст звіту. */
+    private static int process(Path input, Path output, PrintStream out, PrintStream err) {
+        List<String> lines;
+        try {
+            lines = FileReport.readLines(input);
+        } catch (NoSuchFileException exception) {
+            err.printf("Помилка: файл не знайдено: %s%n", input);
+            return EXIT_IO_ERROR;
+        } catch (IOException exception) {
+            err.printf("Помилка читання %s: %s%n", input, exception.getMessage());
+            return EXIT_IO_ERROR;
+        }
+
+        ParcelStatistics statistics = ParcelProcessor.process(lines);
+        String report = ReportFormatter.format(statistics, String.valueOf(input));
+        out.print(report);
+
+        try {
+            FileReport.writeReport(output, report);
+        } catch (IOException exception) {
+            err.printf("Помилка запису звіту %s: %s%n", output, exception.getMessage());
+            return EXIT_IO_ERROR;
+        }
+        out.printf("Звіт збережено: %s%n", output);
+
+        return statistics.validCount() == 0 ? EXIT_NO_VALID_RECORDS : EXIT_OK;
+    }
+}
