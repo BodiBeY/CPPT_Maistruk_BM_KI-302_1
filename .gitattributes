@@ -1,0 +1,15 @@
+# Нормалізуємо завершення рядків у текстових файлах.
+* text=auto eol=lf
+
+# Скрипти cmd у Windows надійно працюють лише з CRLF.
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+# Unix-скрипт Wrapper завжди з LF, інакше bash на Ubuntu/macOS не запустить його.
+mvnw text eol=lf
+
+# Бінарні файли не порівнюємо як текст.
+*.jar binary
+*.png binary
+*.jpg binary
+*.docx binary
