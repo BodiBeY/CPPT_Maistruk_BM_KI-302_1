@@ -1,0 +1,67 @@
+# Один workflow перевіряє однаковий commit на трьох операційних системах.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    strategy:
+      # Падіння на одній ОС не скасовує інші: видно всі проблеми одразу.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      # Отримуємо код commit або Pull Request.
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # Встановлюємо однаковий JDK 21 і кешуємо залежності Maven.
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      # Якщо mvnw закомічено з Windows, біт виконання міг загубитися.
+      - name: Make wrapper executable
+        if: runner.os != 'Windows'
+        run: chmod +x mvnw
+
+      # verify = компіляція → тести → пакування JAR → SpotBugs.
+      # Номер запуску потрапляє до version.properties і виводу --version.
+      - name: Verify on Unix
+        if: runner.os != 'Windows'
+        run: ./mvnw -B verify "-Dbuild.number=${{ github.run_number }}"
+
+      # На Windows використовується окремий cmd-скрипт Wrapper.
+      # Лапки не дають PowerShell розбити аргумент -D на частини.
+      - name: Verify on Windows
+        if: runner.os == 'Windows'
+        run: .\mvnw.cmd -B verify "-Dbuild.number=${{ github.run_number }}"
+
+      # Димовий тест зібраного JAR: --version і обробка прикладних даних.
+      - name: Smoke test JAR
+        shell: bash
+        run: |
+          java -jar target/cppt-labs-*.jar --version
+          java -jar target/cppt-labs-*.jar --input data/input.csv --output out/report.txt
+          test -s out/report.txt
+
+      # Кожна ОС отримує власний артефакт, щоб результати не перезаписувалися.
+      - name: Upload JAR
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jar-${{ matrix.os }}-${{ github.run_number }}
+          path: |
+            target/*.jar
+            !target/original-*.jar
+          if-no-files-found: error
