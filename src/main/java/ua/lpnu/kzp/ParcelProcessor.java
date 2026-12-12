@@ -1,9 +1,8 @@
 package ua.lpnu.kzp;
 
 import java.util.List;
-import java.util.Optional;
 
-/** Обробляє рядки вхідного файла за схемою «прочитати → перевірити → перетворити → врахувати». */
+/** Перетворює рядки вхідного файла на об'єкти {@link Parcel} і збирає помилки. */
 public final class ParcelProcessor {
 
     /* Позначка порядку байтів, яку Блокнот Windows може додати на початок UTF-8 файла. */
@@ -14,13 +13,13 @@ public final class ParcelProcessor {
     }
 
     /**
-     * Перевіряє кожен рядок і обчислює показники лише за коректними записами.
+     * Створює посилку з кожного рядка; хибні рядки потрапляють до переліку помилок.
      *
-     * <p>Хибний рядок не зупиняє обробку: його номер і причина потрапляють
-     * до {@link ParcelStatistics#errors()}.
+     * <p>Хибний рядок не зупиняє обробку. Посилка додається до статистики лише
+     * після успішного створення об'єкта, тобто після всіх перевірок.
      *
      * @param lines рядки вхідного файла в порядку читання
-     * @return накопичені показники та повідомлення про помилки
+     * @return коректні посилки та повідомлення про помилки
      */
     public static ParcelStatistics process(List<String> lines) {
         ParcelStatistics statistics = new ParcelStatistics();
@@ -30,12 +29,11 @@ public final class ParcelProcessor {
                 line = line.substring(1);
             }
             int lineNumber = index + 1;
-            Optional<String> error = ParcelFields.validate(line);
-            if (error.isPresent()) {
-                statistics.addError(lineNumber, error.get());
-            } else {
-                // До статистики потрапляють лише записи, які пройшли всі перевірки.
-                statistics.addValid(ParcelFields.split(line));
+            // Помилку одного рядка перехоплюємо тут, де відомий його номер.
+            try {
+                statistics.addValid(Parcel.fromCsv(line));
+            } catch (IllegalArgumentException exception) {
+                statistics.addError(lineNumber, exception.getMessage());
             }
         }
         return statistics;

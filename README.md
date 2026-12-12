@@ -5,6 +5,55 @@
 
 [![CI](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml)
 
+## Лабораторна робота № 2 — Класи, record та інкапсуляція
+
+Предметну частину перебудовано: рядок CSV тепер перетворюється на незмінний об'єкт
+`Parcel`, а показники звіту — на record `WeightDelivery`. Формат входу, звіт і аргументи
+командного рядка **не змінилися**: тест `Lab01CompatibilityTest` порівнює звіт із
+збереженим виводом версії 1.0.0 рядок за рядком.
+
+```text
+CSV-рядок → Parcel.fromCsv → new Parcel(...) → List<Parcel> → WeightDelivery → звіт
+```
+
+### Клас `Parcel`
+
+| Поле           | Тип     | Інваріант (перевіряє конструктор)          |
+|----------------|---------|--------------------------------------------|
+| `id`           | String  | не `null`, не порожній                     |
+| `weightKg`     | double  | скінченне число, більше за 0               |
+| `city`         | String  | не `null`, не порожнє                      |
+| `deliveryDays` | int     | не менше 0                                  |
+| `express`      | boolean | —                                          |
+
+- усі поля `private final`, сеттерів немає — об'єкт повністю незмінний;
+- `Parcel.fromCsv(line)` перевіряє структуру рядка (порожній рядок, 5 полів) і типи
+  (число, ціле число, `true`/`false`), а інваріанти залишає конструктору;
+- `Parcel.builder()…build()` створює об'єкт через той самий конструктор, тому не обходить перевірок;
+- `toString()` → `UA-1001: 2.50 кг, Львів, 2 дн., звичайна` (`Locale.ROOT`);
+- `equals`/`hashCode` порівнюють усі поля.
+
+Вага > 0, а не ≥ 0: посилка з нульовою вагою не має предметного сенсу, і це правило
+перенесено з лабораторної роботи № 1 без змін.
+
+### Record `WeightDelivery`
+
+`WeightDelivery(validCount, averageWeightKg, maxDeliveryDays, maxDeliveryId, expressCount)` —
+незмінний підсумок, який обчислює `ParcelStatistics.summary()` і використовує `ReportFormatter`.
+Компактний конструктор відхиляє від'ємні та нескінченні значення, `null` замість id і
+кількість експрес-доставлень, більшу за кількість записів.
+
+### Що змінилося порівняно з лабораторною роботою № 1
+
+| Було (1.0.0)                                         | Стало (1.1.0)                                      |
+|------------------------------------------------------|----------------------------------------------------|
+| запис — `String[]`, поля за індексами                | об'єкт `Parcel` з методами читання                  |
+| правила перевірки в `ParcelFields.validate`          | інваріанти в конструкторі, структура й типи в `fromCsv` |
+| сума, максимум, лічильники — окремі поля статистики  | `List<Parcel>` + record `WeightDelivery`           |
+| `ParcelFields.validate` — власні перевірки            | делегує `Parcel.fromCsv`, правила не дублюються    |
+
+Звіт лабораторної роботи № 1: [`docs/lab01/REPORT.md`](docs/lab01/REPORT.md).
+
 ## Лабораторна робота № 1 — Розгортання Java-проєкту та базова обробка даних
 
 ### Призначення
@@ -53,21 +102,21 @@ mvnw.cmd clean verify          # Windows
 ```
 
 `verify` виконує: компіляцію → тести JUnit 5 → пакування виконуваного JAR (maven-shade) → статичний аналіз SpotBugs.
-Результат: `target/cppt-labs-1.0.0.jar`.
+Результат: `target/cppt-labs-1.1.0.jar`.
 
 ### Запуск
 
 ```text
-java -jar target/cppt-labs-1.0.0.jar --help
-java -jar target/cppt-labs-1.0.0.jar --version
-java -jar target/cppt-labs-1.0.0.jar
-java -jar target/cppt-labs-1.0.0.jar --input data/input.csv --output out/report.txt
+java -jar target/cppt-labs-1.1.0.jar --help
+java -jar target/cppt-labs-1.1.0.jar --version
+java -jar target/cppt-labs-1.1.0.jar
+java -jar target/cppt-labs-1.1.0.jar --input data/input.csv --output out/report.txt
 ```
 
 | Аргумент          | Значення за замовчуванням | Опис                              |
 |-------------------|---------------------------|-----------------------------------|
 | `--help`          |                           | довідка                           |
-| `--version`       |                           | версія і номер збірки, напр. `1.0.0+local` або `1.0.0+42` з CI |
+| `--version`       |                           | версія і номер збірки, напр. `1.1.0+local` або `1.1.0+42` з CI |
 | `--input <файл>`  | `data/input.csv`          | вхідний CSV                       |
 | `--output <файл>` | `out/report.txt`          | файл звіту; каталог створюється автоматично |
 
@@ -112,19 +161,24 @@ ai/                           ролі агентів ШІ (Менеджер, De
 data/input.csv                приклад вхідних даних
 src/main/java/ua/lpnu/kzp/
   Main.java                   аргументи командного рядка, керування потоком
-  ParcelFields.java           розбиття рядка та перевірка полів
-  ParcelProcessor.java        обхід рядків: перевірити → перетворити → врахувати
-  ParcelStatistics.java       накопичення показників і помилок
+  Parcel.java                 клас-сутність: інваріанти, fromCsv, builder, toString
+  WeightDelivery.java         record із підсумковими показниками
+  ParcelFields.java           формат CSV: роздільник, індекси полів, split
+  ParcelProcessor.java        рядки → Parcel; помилки з номером рядка
+  ParcelStatistics.java       List<Parcel>, помилки, summary()
   ReportFormatter.java        один текст звіту (Locale.ROOT, %n)
   FileReport.java             читання/запис файлів у UTF-8 через Path
   BuildInfo.java              версія + номер збірки з version.properties
 src/main/resources/version.properties   шаблон, який заповнює Maven
-src/test/java/ua/lpnu/kzp/    34 тести JUnit 5
-REPORT.md                     звіт до лабораторної роботи
+src/test/java/ua/lpnu/kzp/    59 тестів JUnit 5 (34 з лаби № 1 без змін + 25 нових)
+src/test/resources/           еталонний звіт лаби № 1 для тесту сумісності
+docs/lab01/REPORT.md          звіт до лабораторної роботи № 1
+REPORT.md                     звіт до лабораторної роботи № 2
 ```
 
 ### Версії
 
-Версія продукту — у `pom.xml` (`1.0.0`) і Git-тегу `v1.0.0` (SemVer).
+Версія продукту — у `pom.xml` і Git-тегу (SemVer): `v1.0.0` — лабораторна робота № 1, `v1.1.0` — лабораторна робота № 2
+(нові публічні класи без зміни зовнішньої поведінки — зростає MINOR).
 Номер збірки CI (`github.run_number`) передається окремою властивістю `build.number`
 і з'являється лише у виводі `--version` після знака `+`.

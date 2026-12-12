@@ -4,40 +4,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Накопичує показники варіанта 15 і перелік пропущених рядків.
+ * Зберігає коректні посилки й повідомлення про пропущені рядки та обчислює показники.
  *
- * <p>Показники: кількість коректних записів, середня вага, найбільший термін
- * доставлення та кількість експрес-доставлень. Об'єкт заповнює
+ * <p>Показники (варіант 15): кількість коректних записів, середня вага, найбільший
+ * термін доставлення та кількість експрес-доставлень. Об'єкт заповнює
  * {@link ParcelProcessor}; зовнішній код лише читає результати.
  */
 public final class ParcelStatistics {
 
-    private int validCount;
-    private double totalWeightKg;
-    private int maxDeliveryDays = -1;
-    private String maxDeliveryId = "";
-    private int expressCount;
+    private final List<Parcel> parcels = new ArrayList<>();
     private final List<String> errors = new ArrayList<>();
 
     /**
-     * Додає до показників уже перевірений рядок.
+     * Додає коректну посилку.
      *
-     * @param fields поля рядка, для якого {@link ParcelFields#validate} не знайшов помилок
+     * <p>Приймає лише вже створений {@link Parcel}, тому некоректний запис сюди
+     * потрапити не може: його відхилив конструктор або фабрика.
+     *
+     * @param parcel перевірена посилка
      */
-    void addValid(String[] fields) {
-        double weight = Double.parseDouble(fields[ParcelFields.WEIGHT_KG]);
-        int days = Integer.parseInt(fields[ParcelFields.DELIVERY_DAYS]);
-
-        validCount++;
-        totalWeightKg += weight;
-        // Строга нерівність: за однакового терміну залишається перша посилка.
-        if (days > maxDeliveryDays) {
-            maxDeliveryDays = days;
-            maxDeliveryId = fields[ParcelFields.ID];
-        }
-        if (ParcelFields.parseExpress(fields[ParcelFields.EXPRESS])) {
-            expressCount++;
-        }
+    void addValid(Parcel parcel) {
+        parcels.add(parcel);
     }
 
     /**
@@ -51,12 +38,39 @@ public final class ParcelStatistics {
     }
 
     /**
+     * Обчислює незмінний підсумок показників.
+     *
+     * @return підсумок; для порожнього набору всі числа дорівнюють 0, а id порожній
+     */
+    public WeightDelivery summary() {
+        double totalWeightKg = 0.0;
+        int maxDays = -1;
+        String maxId = "";
+        int express = 0;
+        for (Parcel parcel : parcels) {
+            totalWeightKg += parcel.getWeightKg();
+            // Строга нерівність: за однакового терміну залишається перша посилка.
+            if (parcel.getDeliveryDays() > maxDays) {
+                maxDays = parcel.getDeliveryDays();
+                maxId = parcel.getId();
+            }
+            if (parcel.isExpress()) {
+                express++;
+            }
+        }
+        int count = parcels.size();
+        // Окремо обробляємо порожній набір, щоб не ділити на нуль.
+        double average = count == 0 ? 0.0 : totalWeightKg / count;
+        return new WeightDelivery(count, average, Math.max(maxDays, 0), maxId, express);
+    }
+
+    /**
      * Повертає кількість коректних записів.
      *
      * @return кількість записів, що пройшли перевірку
      */
     public int validCount() {
-        return validCount;
+        return parcels.size();
     }
 
     /**
@@ -65,8 +79,7 @@ public final class ParcelStatistics {
      * @return середня вага в кг або 0.0, якщо коректних записів немає
      */
     public double averageWeightKg() {
-        // Окремо обробляємо порожній набір, щоб не ділити на нуль.
-        return validCount == 0 ? 0.0 : totalWeightKg / validCount;
+        return summary().averageWeightKg();
     }
 
     /**
@@ -75,7 +88,7 @@ public final class ParcelStatistics {
      * @return кількість днів або -1, якщо коректних записів немає
      */
     public int maxDeliveryDays() {
-        return maxDeliveryDays;
+        return parcels.isEmpty() ? -1 : summary().maxDeliveryDays();
     }
 
     /**
@@ -84,7 +97,7 @@ public final class ParcelStatistics {
      * @return id посилки або порожній рядок, якщо коректних записів немає
      */
     public String maxDeliveryId() {
-        return maxDeliveryId;
+        return summary().maxDeliveryId();
     }
 
     /**
@@ -93,7 +106,16 @@ public final class ParcelStatistics {
      * @return кількість записів з express = true
      */
     public int expressCount() {
-        return expressCount;
+        return summary().expressCount();
+    }
+
+    /**
+     * Повертає коректні посилки в порядку читання.
+     *
+     * @return незмінна копія списку; самі посилки незмінні
+     */
+    public List<Parcel> parcels() {
+        return List.copyOf(parcels);
     }
 
     /**
