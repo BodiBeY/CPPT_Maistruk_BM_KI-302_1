@@ -1,5 +1,6 @@
 package ua.lpnu.kzp;
 
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -25,35 +26,38 @@ public final class ReportFormatter {
     /**
      * Будує повний текст звіту: таблицю показників і перелік пропущених рядків.
      *
-     * @param statistics обчислені показники
+     * @param statistics коректні посилки та помилки
      * @param source назва вхідного файла для заголовка звіту
      * @return текст звіту з роздільниками рядків поточної ОС
      */
     public static String format(ParcelStatistics statistics, String source) {
+        // Усі показники беремо з незмінного підсумку, обчисленого один раз.
+        WeightDelivery summary = statistics.summary();
         StringBuilder report = new StringBuilder();
         append(report, "Звіт: доставлення посилок (варіант 15)%n");
         append(report, "Вхідний файл: %s%n", source);
         append(report, RULE);
         append(report, HEADER_ROW, "Показник", "Значення");
         append(report, RULE);
-        append(report, INT_ROW, "Коректних записів", statistics.validCount());
+        append(report, INT_ROW, "Коректних записів", summary.validCount());
 
-        if (statistics.validCount() == 0) {
+        if (summary.hasData()) {
+            append(report, DECIMAL_ROW, "Середня вага, кг", summary.averageWeightKg());
+            append(report, INT_ROW, "Найбільший термін, дн.", summary.maxDeliveryDays());
+            append(report, "  (посилка %s)%n", summary.maxDeliveryId());
+        } else {
             append(report, TEXT_ROW, "Середня вага, кг", NO_DATA);
             append(report, TEXT_ROW, "Найбільший термін, дн.", NO_DATA);
-        } else {
-            append(report, DECIMAL_ROW, "Середня вага, кг", statistics.averageWeightKg());
-            append(report, INT_ROW, "Найбільший термін, дн.", statistics.maxDeliveryDays());
-            append(report, "  (посилка %s)%n", statistics.maxDeliveryId());
         }
-        append(report, INT_ROW, "Експрес-доставлень", statistics.expressCount());
+        append(report, INT_ROW, "Експрес-доставлень", summary.expressCount());
         append(report, RULE);
 
-        append(report, "Пропущено рядків: %d%n", statistics.errors().size());
-        for (String error : statistics.errors()) {
+        List<String> errors = statistics.errors();
+        append(report, "Пропущено рядків: %d%n", errors.size());
+        for (String error : errors) {
             append(report, "  %s%n", error);
         }
-        if (statistics.validCount() == 0) {
+        if (!summary.hasData()) {
             append(report, "Увага: у файлі немає жодного коректного запису.%n");
         }
         return report.toString();
