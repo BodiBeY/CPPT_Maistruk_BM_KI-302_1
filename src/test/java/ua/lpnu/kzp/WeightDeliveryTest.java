@@ -75,7 +75,7 @@ class WeightDeliveryTest {
                 "UA-1;1.00;Київ;1;false",
                 "UA-2;-5.00;Львів;30;true"));
 
-        assertEquals(List.of(new Parcel("UA-1", 1.0, "Київ", 1, false)), stats.parcels());
+        assertEquals(List.of(Parcel.of("UA-1", 1.0, "Київ", 1, false)), stats.parcels());
         assertEquals(1, stats.summary().maxDeliveryDays());
     }
 }
