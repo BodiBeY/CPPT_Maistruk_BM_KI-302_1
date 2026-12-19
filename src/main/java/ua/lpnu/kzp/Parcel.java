@@ -4,74 +4,112 @@ import java.util.Locale;
 import java.util.Objects;
 
 /**
- * Незмінний запис про доставлення посилки (варіант 15).
+ * Спільний базовий тип посилки (варіант 15).
  *
- * <p>Інваріанти, які виконуються для кожного створеного об'єкта:
+ * <p>Містить поля й інваріанти, спільні для всіх видів доставлення:
  * <ul>
  *   <li>{@code id} і {@code city} не {@code null} і не порожні;</li>
  *   <li>{@code weightKg} — скінченне число, більше за 0;</li>
  *   <li>{@code deliveryDays} — не менше 0 (0 — доставлено в той самий день).</li>
  * </ul>
- * Усі поля {@code private final}, сеттерів немає, тому після перевірки в
- * конструкторі стан об'єкта змінити неможливо.
+ * Відмінну поведінку (вартість, гарантований термін, обмеження ваги) визначають
+ * підтипи {@link RegularParcel} і {@link ExpressParcel}. Ієрархія запечатана
+ * ({@code sealed}): інших підтипів бути не може, тому {@code switch} за підтипами
+ * компілятор перевіряє на вичерпність.
+ *
+ * <p>Усі поля {@code private final}, сеттерів немає — об'єкти незмінні.
  */
-public final class Parcel {
+public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
 
     private final String id;
     private final double weightKg;
     private final String city;
     private final int deliveryDays;
-    private final boolean express;
+    private final DeliveryKind kind;
 
     /**
-     * Створює посилку після перевірки всіх інваріантів.
+     * Створює посилку після перевірки спільних інваріантів.
+     *
+     * <p>Значення перевіряються в аргументах делегованого виклику {@code this(...)},
+     * тобто ще до створення об'єкта: некоректний частково створений об'єкт
+     * не може з'явитися навіть у підтипі.
      *
      * @param id ідентифікатор посилки, непорожній
      * @param weightKg вага в кілограмах, скінченна і більша за 0
      * @param city місто призначення, непорожнє
      * @param deliveryDays термін доставлення в днях, не менше 0
-     * @param express ознака експрес-доставлення
-     * @throws NullPointerException якщо {@code id} або {@code city} дорівнює {@code null}
-     * @throws IllegalArgumentException якщо порушено будь-який інший інваріант
+     * @param kind вид доставлення, який задає конкретний підтип
+     * @throws NullPointerException якщо {@code id}, {@code city} або {@code kind} дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант
      */
-    public Parcel(String id, double weightKg, String city, int deliveryDays, boolean express) {
-        // Спершу перевіряємо всі значення, і лише потім присвоюємо поля.
-        Objects.requireNonNull(id, "id не може бути null");
-        Objects.requireNonNull(city, "city не може бути null");
-        if (id.isBlank()) {
-            throw new IllegalArgumentException("порожнє поле id");
-        }
-        if (city.isBlank()) {
-            throw new IllegalArgumentException("порожнє поле city");
-        }
-        // NaN і Infinity порівняння "<= 0" не відсіює, тому окрема перевірка.
-        if (!Double.isFinite(weightKg)) {
-            throw new IllegalArgumentException(
-                    String.format(Locale.ROOT, "weightKg має бути скінченним числом: '%.2f'", weightKg));
-        }
-        if (weightKg <= 0) {
-            throw new IllegalArgumentException(
-                    String.format(Locale.ROOT, "weightKg має бути більшим за 0: '%.2f'", weightKg));
-        }
-        if (deliveryDays < 0) {
-            throw new IllegalArgumentException(
-                    String.format(Locale.ROOT, "deliveryDays не може бути від'ємним: '%d'", deliveryDays));
-        }
+    protected Parcel(String id, double weightKg, String city, int deliveryDays, DeliveryKind kind) {
+        // Порядок аргументів = порядок перевірок, як у лабораторній роботі № 2.
+        this(validateId(id), validateCity(city), validateWeight(weightKg),
+                validateDeliveryDays(deliveryDays),
+                Objects.requireNonNull(kind, "kind не може бути null"), true);
+    }
+
+    /* Присвоює вже перевірений стан; параметр validated лише відрізняє сигнатуру. */
+    private Parcel(String id, String city, double weightKg, int deliveryDays, DeliveryKind kind,
+                   boolean validated) {
         this.id = id;
         this.weightKg = weightKg;
         this.city = city;
         this.deliveryDays = deliveryDays;
-        this.express = express;
+        this.kind = kind;
+    }
+
+    /**
+     * Створює посилку потрібного підтипу за логічною ознакою експрес-доставлення.
+     *
+     * @param id ідентифікатор посилки
+     * @param weightKg вага в кілограмах
+     * @param city місто призначення
+     * @param deliveryDays термін доставлення в днях
+     * @param express {@code true} — {@link ExpressParcel}, інакше {@link RegularParcel}
+     * @return нова незмінна посилка
+     * @throws NullPointerException якщо {@code id} або {@code city} дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант базового типу чи підтипу
+     */
+    public static Parcel of(String id, double weightKg, String city, int deliveryDays,
+                            boolean express) {
+        return create(DeliveryKind.of(express), id, weightKg, city, deliveryDays);
+    }
+
+    /**
+     * Створює посилку підтипу, що відповідає виду доставлення.
+     *
+     * <p>Це єдине місце, де вид доставлення перетворюється на клас. {@code switch}
+     * за enum вичерпний: якщо додати константу до {@link DeliveryKind}, код не
+     * скомпілюється, доки тут не з'явиться відповідна гілка.
+     *
+     * @param kind вид доставлення
+     * @param id ідентифікатор посилки
+     * @param weightKg вага в кілограмах
+     * @param city місто призначення
+     * @param deliveryDays термін доставлення в днях
+     * @return нова незмінна посилка
+     * @throws NullPointerException якщо {@code kind}, {@code id} або {@code city} дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант
+     */
+    public static Parcel create(DeliveryKind kind, String id, double weightKg, String city,
+                                int deliveryDays) {
+        Objects.requireNonNull(kind, "kind не може бути null");
+        return switch (kind) {
+            case REGULAR -> new RegularParcel(id, weightKg, city, deliveryDays);
+            case EXPRESS -> new ExpressParcel(id, weightKg, city, deliveryDays);
+        };
     }
 
     /**
      * Створює посилку з одного рядка CSV.
      *
-     * <p>Фабрика відповідає за структуру рядка й перетворення типів, а інваріанти
-     * перевіряє конструктор. Тому обійти перевірки іншим способом створення неможливо.
+     * <p>Фабрика перевіряє структуру рядка й типи, вид доставлення визначає
+     * {@link DeliveryKind#fromCsvFlag(String)}, а допустимі значення — конструктори
+     * базового типу та підтипу.
      *
      * @param line рядок у форматі {@code id;weightKg;city;deliveryDays;express}
-     * @return створена посилка
+     * @return посилка підтипу {@link RegularParcel} або {@link ExpressParcel}
      * @throws NullPointerException якщо {@code line} дорівнює {@code null}
      * @throws IllegalArgumentException якщо рядок порожній, має не 5 полів,
      *         містить нечислові значення або порушує інваріанти
@@ -88,9 +126,8 @@ public final class Parcel {
         }
         double weightKg = parseWeight(fields[ParcelFields.WEIGHT_KG]);
         int deliveryDays = parseDeliveryDays(fields[ParcelFields.DELIVERY_DAYS]);
-        boolean express = parseExpress(fields[ParcelFields.EXPRESS]);
-        return new Parcel(fields[ParcelFields.ID], weightKg, fields[ParcelFields.CITY],
-                deliveryDays, express);
+        DeliveryKind kind = DeliveryKind.fromCsvFlag(fields[ParcelFields.EXPRESS]);
+        return create(kind, fields[ParcelFields.ID], weightKg, fields[ParcelFields.CITY], deliveryDays);
     }
 
     /**
@@ -103,11 +140,25 @@ public final class Parcel {
     }
 
     /**
+     * Обчислює вартість доставлення за тарифом конкретного підтипу.
+     *
+     * @return вартість у гривнях, більша за 0
+     */
+    public abstract double deliveryCost();
+
+    /**
+     * Обчислює гарантований термін доставлення за правилами конкретного підтипу.
+     *
+     * @return кількість днів, не менша за {@link #getDeliveryDays()}
+     */
+    public abstract int guaranteedDays();
+
+    /**
      * Повертає ідентифікатор посилки.
      *
      * @return непорожній ідентифікатор
      */
-    public String getId() {
+    public final String getId() {
         return id;
     }
 
@@ -116,7 +167,7 @@ public final class Parcel {
      *
      * @return вага в кілограмах, більша за 0
      */
-    public double getWeightKg() {
+    public final double getWeightKg() {
         return weightKg;
     }
 
@@ -125,59 +176,69 @@ public final class Parcel {
      *
      * @return непорожня назва міста
      */
-    public String getCity() {
+    public final String getCity() {
         return city;
     }
 
     /**
-     * Повертає термін доставлення.
+     * Повертає заявлений термін доставлення з вхідних даних.
      *
      * @return кількість днів, не менше 0
      */
-    public int getDeliveryDays() {
+    public final int getDeliveryDays() {
         return deliveryDays;
+    }
+
+    /**
+     * Повертає вид доставлення.
+     *
+     * @return {@link DeliveryKind#REGULAR} або {@link DeliveryKind#EXPRESS}
+     */
+    public final DeliveryKind getKind() {
+        return kind;
     }
 
     /**
      * Повідомляє, чи це експрес-доставлення.
      *
-     * @return {@code true} для експрес-доставлення
+     * @return {@code true} для {@link DeliveryKind#EXPRESS}
      */
-    public boolean isExpress() {
-        return express;
+    public final boolean isExpress() {
+        // Значення enum — фіксовані екземпляри, тому порівняння через == коректне.
+        return kind == DeliveryKind.EXPRESS;
     }
 
     /**
      * Повертає текстове подання посилки для налагодження та звітів.
      *
-     * <p>Вага форматується з {@link Locale#ROOT}, тому роздільник — завжди крапка.
-     * Це не формат CSV: для зворотного розбору використовується {@link #fromCsv}.
-     *
      * @return рядок на кшталт {@code UA-1001: 2.50 кг, Львів, 2 дн., звичайна}
      */
     @Override
-    public String toString() {
+    public final String toString() {
         return String.format(Locale.ROOT, "%s: %.2f кг, %s, %d дн., %s",
-                id, weightKg, city, deliveryDays, express ? "експрес" : "звичайна");
+                id, weightKg, city, deliveryDays, kind.label());
     }
 
     /**
-     * Порівнює посилки за значеннями всіх полів.
+     * Порівнює посилки: однаковий підтип і однакові значення всіх полів.
+     *
+     * <p>{@code getClass()} не дає вважати рівними звичайну й експрес-посилку з
+     * однаковими полями: це різні відправлення з різним тарифом.
      *
      * @param other об'єкт для порівняння
-     * @return {@code true}, якщо всі поля однакові
+     * @return {@code true}, якщо підтип і всі поля однакові
      */
     @Override
-    public boolean equals(Object other) {
+    public final boolean equals(Object other) {
         if (this == other) {
             return true;
         }
-        if (!(other instanceof Parcel parcel)) {
+        if (other == null || getClass() != other.getClass()) {
             return false;
         }
+        Parcel parcel = (Parcel) other;
         return Double.compare(weightKg, parcel.weightKg) == 0
                 && deliveryDays == parcel.deliveryDays
-                && express == parcel.express
                 && id.equals(parcel.id)
                 && city.equals(parcel.city);
     }
@@ -185,11 +246,51 @@ public final class Parcel {
     /**
      * Обчислює хеш-код, узгоджений з {@link #equals(Object)}.
      *
-     * @return хеш-код посилки
+     * @return хеш-код за підтипом і всіма полями
      */
     @Override
-    public int hashCode() {
-        return Objects.hash(id, weightKg, city, deliveryDays, express);
+    public final int hashCode() {
+        return Objects.hash(getClass(), id, weightKg, city, deliveryDays);
+    }
+
+    /* Ідентифікатор: не null і не порожній. */
+    private static String validateId(String id) {
+        Objects.requireNonNull(id, "id не може бути null");
+        if (id.isBlank()) {
+            throw new IllegalArgumentException("порожнє поле id");
+        }
+        return id;
+    }
+
+    /* Місто: не null і не порожнє. */
+    private static String validateCity(String city) {
+        Objects.requireNonNull(city, "city не може бути null");
+        if (city.isBlank()) {
+            throw new IllegalArgumentException("порожнє поле city");
+        }
+        return city;
+    }
+
+    /* Вага: скінченна і більша за 0. NaN порівняння "<= 0" не відсіює. */
+    private static double validateWeight(double weightKg) {
+        if (!Double.isFinite(weightKg)) {
+            throw new IllegalArgumentException(
+                    String.format(Locale.ROOT, "weightKg має бути скінченним числом: '%.2f'", weightKg));
+        }
+        if (weightKg <= 0) {
+            throw new IllegalArgumentException(
+                    String.format(Locale.ROOT, "weightKg має бути більшим за 0: '%.2f'", weightKg));
+        }
+        return weightKg;
+    }
+
+    /* Термін: не менше 0. */
+    private static int validateDeliveryDays(int deliveryDays) {
+        if (deliveryDays < 0) {
+            throw new IllegalArgumentException(
+                    String.format(Locale.ROOT, "deliveryDays не може бути від'ємним: '%d'", deliveryDays));
+        }
+        return deliveryDays;
     }
 
     /* Вага: число з крапкою; діапазон перевіряє конструктор. */
@@ -211,21 +312,11 @@ public final class Parcel {
         }
     }
 
-    /* Boolean.parseBoolean повертає false для будь-якого тексту, тому перевіряємо явно. */
-    private static boolean parseExpress(String text) {
-        if (!"true".equals(text) && !"false".equals(text)) {
-            throw new IllegalArgumentException(
-                    "express має бути true або false, отримано '%s'".formatted(text));
-        }
-        return ParcelFields.parseExpress(text);
-    }
-
     /**
-     * Будівник посилки: зручно задавати поля за іменами, а не за позицією.
+     * Будівник посилки: поля задаються за іменами, а не за позицією.
      *
-     * <p>Метод {@link #build()} викликає конструктор {@link Parcel}, тому будівник
-     * не може обійти жодної перевірки. Сам будівник змінний і не призначений для
-     * спільного використання між потоками.
+     * <p>{@link #build()} викликає {@link Parcel#of}, тому будівник не обходить
+     * жодної перевірки базового типу чи підтипу.
      */
     public static final class Builder {
 
@@ -295,14 +386,14 @@ public final class Parcel {
         }
 
         /**
-         * Створює посилку через конструктор із повною перевіркою.
+         * Створює посилку потрібного підтипу з повною перевіркою.
          *
          * @return нова незмінна посилка
          * @throws NullPointerException якщо не задано {@code id} або {@code city}
          * @throws IllegalArgumentException якщо порушено інваріант
          */
         public Parcel build() {
-            return new Parcel(id, weightKg, city, deliveryDays, express);
+            return Parcel.of(id, weightKg, city, deliveryDays, express);
         }
     }
 }
