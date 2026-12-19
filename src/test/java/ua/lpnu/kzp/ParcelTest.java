@@ -19,7 +19,7 @@ class ParcelTest {
     @Test
     void constructorStoresAllFields() {
         // Arrange і Act
-        Parcel parcel = new Parcel("UA-1001", 2.5, "Львів", 2, true);
+        Parcel parcel = Parcel.of("UA-1001", 2.5, "Львів", 2, true);
 
         // Assert
         assertEquals("UA-1001", parcel.getId());
@@ -32,7 +32,7 @@ class ParcelTest {
     @Test
     void constructorAcceptsBoundaryValues() {
         // Граничні коректні значення: мінімальна додатна вага і термін 0 днів.
-        Parcel parcel = new Parcel("UA-1", Double.MIN_VALUE, "Київ", 0, false);
+        Parcel parcel = Parcel.of("UA-1", Double.MIN_VALUE, "Київ", 0, false);
         assertEquals(0, parcel.getDeliveryDays());
         assertFalse(parcel.isExpress());
     }
@@ -41,43 +41,43 @@ class ParcelTest {
 
     @Test
     void constructorRejectsNullText() {
-        assertThrows(NullPointerException.class, () -> new Parcel(null, 1.0, "Київ", 1, false));
-        assertThrows(NullPointerException.class, () -> new Parcel("UA-1", 1.0, null, 1, false));
+        assertThrows(NullPointerException.class, () -> Parcel.of(null, 1.0, "Київ", 1, false));
+        assertThrows(NullPointerException.class, () -> Parcel.of("UA-1", 1.0, null, 1, false));
     }
 
     @Test
     void constructorRejectsBlankText() {
         IllegalArgumentException blankId = assertThrows(IllegalArgumentException.class,
-                () -> new Parcel("  ", 1.0, "Київ", 1, false));
+                () -> Parcel.of("  ", 1.0, "Київ", 1, false));
         assertEquals("порожнє поле id", blankId.getMessage());
 
         IllegalArgumentException blankCity = assertThrows(IllegalArgumentException.class,
-                () -> new Parcel("UA-1", 1.0, "", 1, false));
+                () -> Parcel.of("UA-1", 1.0, "", 1, false));
         assertEquals("порожнє поле city", blankCity.getMessage());
     }
 
     @Test
     void constructorRejectsZeroAndNegativeWeight() {
         IllegalArgumentException zero = assertThrows(IllegalArgumentException.class,
-                () -> new Parcel("UA-1", 0.0, "Київ", 1, false));
+                () -> Parcel.of("UA-1", 0.0, "Київ", 1, false));
         assertEquals("weightKg має бути більшим за 0: '0.00'", zero.getMessage());
 
-        assertThrows(IllegalArgumentException.class, () -> new Parcel("UA-1", -3.0, "Київ", 1, false));
+        assertThrows(IllegalArgumentException.class, () -> Parcel.of("UA-1", -3.0, "Київ", 1, false));
     }
 
     @Test
     void constructorRejectsNonFiniteWeight() {
-        assertThrows(IllegalArgumentException.class, () -> new Parcel("UA-1", Double.NaN, "Київ", 1, false));
+        assertThrows(IllegalArgumentException.class, () -> Parcel.of("UA-1", Double.NaN, "Київ", 1, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new Parcel("UA-1", Double.POSITIVE_INFINITY, "Київ", 1, false));
+                () -> Parcel.of("UA-1", Double.POSITIVE_INFINITY, "Київ", 1, false));
         assertThrows(IllegalArgumentException.class,
-                () -> new Parcel("UA-1", Double.NEGATIVE_INFINITY, "Київ", 1, false));
+                () -> Parcel.of("UA-1", Double.NEGATIVE_INFINITY, "Київ", 1, false));
     }
 
     @Test
     void constructorRejectsNegativeDeliveryDays() {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> new Parcel("UA-1", 1.0, "Київ", -1, false));
+                () -> Parcel.of("UA-1", 1.0, "Київ", -1, false));
         assertEquals("deliveryDays не може бути від'ємним: '-1'", exception.getMessage());
     }
 
@@ -86,7 +86,7 @@ class ParcelTest {
     @Test
     void fromCsvCreatesValidParcel() {
         Parcel parcel = Parcel.fromCsv("UA-1005;1.10;Івано-Франківськ;1;true");
-        assertEquals(new Parcel("UA-1005", 1.10, "Івано-Франківськ", 1, true), parcel);
+        assertEquals(Parcel.of("UA-1005", 1.10, "Івано-Франківськ", 1, true), parcel);
     }
 
     @Test
@@ -146,7 +146,7 @@ class ParcelTest {
         Parcel built = Parcel.builder()
                 .id("UA-1").weightKg(2.0).city("Одеса").deliveryDays(3).express(true)
                 .build();
-        assertEquals(new Parcel("UA-1", 2.0, "Одеса", 3, true), built);
+        assertEquals(Parcel.of("UA-1", 2.0, "Одеса", 3, true), built);
     }
 
     @Test
@@ -161,11 +161,11 @@ class ParcelTest {
 
     @Test
     void equalParcelsHaveEqualHashCodes() {
-        Parcel first = new Parcel("UA-1", 1.0, "Київ", 1, false);
-        Parcel second = new Parcel("UA-1", 1.0, "Київ", 1, false);
+        Parcel first = Parcel.of("UA-1", 1.0, "Київ", 1, false);
+        Parcel second = Parcel.of("UA-1", 1.0, "Київ", 1, false);
         assertEquals(first, second);
         assertEquals(first.hashCode(), second.hashCode());
-        assertNotEquals(first, new Parcel("UA-2", 1.0, "Київ", 1, false));
+        assertNotEquals(first, Parcel.of("UA-2", 1.0, "Київ", 1, false));
     }
 
     @Test
@@ -173,7 +173,7 @@ class ParcelTest {
         Locale original = Locale.getDefault();
         try {
             Locale.setDefault(Locale.forLanguageTag("uk-UA"));
-            Parcel parcel = new Parcel("UA-1001", 2.5, "Львів", 2, false);
+            Parcel parcel = Parcel.of("UA-1001", 2.5, "Львів", 2, false);
             assertEquals("UA-1001: 2.50 кг, Львів, 2 дн., звичайна", parcel.toString());
         } finally {
             Locale.setDefault(original);

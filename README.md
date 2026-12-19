@@ -5,6 +5,58 @@
 
 [![CI](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml)
 
+## Лабораторна робота № 3 — Спадкування, інтерфейси й поліморфізм
+
+Посилка тепер — ієрархія типів. Формат входу й основний звіт **не змінилися**
+(`Lab01CompatibilityTest` проходить без змін); новий поліморфний розділ вмикається
+прапорцем `--details`.
+
+```text
+                 Parcel  (abstract sealed)
+      id, weightKg, city, deliveryDays, kind — спільні поля й інваріанти
+      deliveryCost(), guaranteedDays()      — абстрактні методи
+      equals/hashCode (final, getClass + усі поля)
+                 /                      \
+     RegularParcel (final)          ExpressParcel (final)
+     вага ≤ 100 кг                  вага ≤ 30 кг
+     40 + 8·кг грн                  90 + 15·кг грн
+     термін + 2 дн. запасу          термін без запасу
+
+     DeliveryKind (enum): REGULAR("звичайна","false"), EXPRESS("експрес","true")
+```
+
+| Що | Де |
+|----|----|
+| спільні поля й інваріанти | `Parcel` (перевірка в аргументах `this(...)`, до створення об'єкта) |
+| поліморфні методи | `deliveryCost()`, `guaranteedDays()` — `@Override` у підтипах |
+| вибір підтипу з даних | `Parcel.create(DeliveryKind, …)` — вичерпний `switch` за enum |
+| поліморфна обробка | `ReportFormatter.formatDetails` — цикл по `List<Parcel>` без `instanceof` |
+| `sealed` + `switch` зі зразком | `ReportFormatter.tariffNote` — підпис тарифу, без `default` |
+| рівність | однаковий підтип і всі поля; перевірено в `HashSet` і `HashMap` |
+
+```text
+java -jar target/cppt-labs-2.0.0.jar --details
+...
+Вартість і гарантований термін (тарифи 2.0.0)
+--------------------------------------------
+Посилка    Вид             Грн    Дн.  Примітка
+--------------------------------------------
+UA-1001    звичайна      60.00      4  тариф звичайний, +2 дн. запасу
+UA-1002    експрес      101.25      1  тариф експрес, 1 дн. гарантовано
+UA-1003    звичайна     139.20      7  тариф звичайний, +2 дн. запасу
+UA-1004    звичайна      81.60      9  тариф звичайний, +2 дн. запасу
+UA-1005    експрес      106.50      1  тариф експрес, 1 дн. гарантовано
+--------------------------------------------
+Загальна вартість, грн                488.55
+Макс. гарантований термін, дн.             9
+```
+
+Створення посилки: `Parcel.of(id, вага, місто, дні, express)`, `Parcel.fromCsv(рядок)`,
+`Parcel.builder()…build()` або напряму `new RegularParcel(…)` / `new ExpressParcel(…)`.
+`new Parcel(…)` більше неможливий — клас абстрактний.
+
+Звіти попередніх робіт: [`docs/lab01/REPORT.md`](docs/lab01/REPORT.md), [`docs/lab02/REPORT.md`](docs/lab02/REPORT.md).
+
 ## Лабораторна робота № 2 — Класи, record та інкапсуляція
 
 Предметну частину перебудовано: рядок CSV тепер перетворюється на незмінний об'єкт
@@ -52,7 +104,6 @@ CSV-рядок → Parcel.fromCsv → new Parcel(...) → List<Parcel> → Weigh
 | сума, максимум, лічильники — окремі поля статистики  | `List<Parcel>` + record `WeightDelivery`           |
 | `ParcelFields.validate` — власні перевірки            | делегує `Parcel.fromCsv`, правила не дублюються    |
 
-Звіт лабораторної роботи № 1: [`docs/lab01/REPORT.md`](docs/lab01/REPORT.md).
 
 ## Лабораторна робота № 1 — Розгортання Java-проєкту та базова обробка даних
 
@@ -102,23 +153,24 @@ mvnw.cmd clean verify          # Windows
 ```
 
 `verify` виконує: компіляцію → тести JUnit 5 → пакування виконуваного JAR (maven-shade) → статичний аналіз SpotBugs.
-Результат: `target/cppt-labs-1.1.0.jar`.
+Результат: `target/cppt-labs-2.0.0.jar`.
 
 ### Запуск
 
 ```text
-java -jar target/cppt-labs-1.1.0.jar --help
-java -jar target/cppt-labs-1.1.0.jar --version
-java -jar target/cppt-labs-1.1.0.jar
-java -jar target/cppt-labs-1.1.0.jar --input data/input.csv --output out/report.txt
+java -jar target/cppt-labs-2.0.0.jar --help
+java -jar target/cppt-labs-2.0.0.jar --version
+java -jar target/cppt-labs-2.0.0.jar
+java -jar target/cppt-labs-2.0.0.jar --input data/input.csv --output out/report.txt
 ```
 
 | Аргумент          | Значення за замовчуванням | Опис                              |
 |-------------------|---------------------------|-----------------------------------|
 | `--help`          |                           | довідка                           |
-| `--version`       |                           | версія і номер збірки, напр. `1.1.0+local` або `1.1.0+42` з CI |
+| `--version`       |                           | версія і номер збірки, напр. `2.0.0+local` або `2.0.0+42` з CI |
 | `--input <файл>`  | `data/input.csv`          | вхідний CSV                       |
 | `--output <файл>` | `out/report.txt`          | файл звіту; каталог створюється автоматично |
+| `--details`       |                           | додати розділ «Вартість і гарантований термін» (лаба № 3) |
 
 Коди завершення: `0` — успіх, `1` — помилка читання/запису файла, `2` — неправильні аргументи,
 `3` — у файлі немає жодного коректного запису (звіт усе одно записується).
@@ -161,7 +213,10 @@ ai/                           ролі агентів ШІ (Менеджер, De
 data/input.csv                приклад вхідних даних
 src/main/java/ua/lpnu/kzp/
   Main.java                   аргументи командного рядка, керування потоком
-  Parcel.java                 клас-сутність: інваріанти, fromCsv, builder, toString
+  Parcel.java                 абстрактний sealed базовий тип: інваріанти, фабрики, equals/hashCode
+  RegularParcel.java          підтип: звичайне доставлення
+  ExpressParcel.java          підтип: експрес-доставлення
+  DeliveryKind.java           enum виду доставлення
   WeightDelivery.java         record із підсумковими показниками
   ParcelFields.java           формат CSV: роздільник, індекси полів, split
   ParcelProcessor.java        рядки → Parcel; помилки з номером рядка
@@ -170,15 +225,17 @@ src/main/java/ua/lpnu/kzp/
   FileReport.java             читання/запис файлів у UTF-8 через Path
   BuildInfo.java              версія + номер збірки з version.properties
 src/main/resources/version.properties   шаблон, який заповнює Maven
-src/test/java/ua/lpnu/kzp/    59 тестів JUnit 5 (34 з лаби № 1 без змін + 25 нових)
+src/test/java/ua/lpnu/kzp/    82 тести JUnit 5 (34 з лаби № 1 + 25 з лаби № 2 + 23 нові)
 src/test/resources/           еталонний звіт лаби № 1 для тесту сумісності
 docs/lab01/REPORT.md          звіт до лабораторної роботи № 1
-REPORT.md                     звіт до лабораторної роботи № 2
+docs/lab02/REPORT.md          звіт до лабораторної роботи № 2
+REPORT.md                     звіт до лабораторної роботи № 3
 ```
 
 ### Версії
 
-Версія продукту — у `pom.xml` і Git-тегу (SemVer): `v1.0.0` — лабораторна робота № 1, `v1.1.0` — лабораторна робота № 2
-(нові публічні класи без зміни зовнішньої поведінки — зростає MINOR).
+Версія продукту — у `pom.xml` і Git-тегу (SemVer): `v1.0.0` — лабораторна робота № 1, `v1.1.0` — лабораторна робота № 2,
+`v2.0.0` — лабораторна робота № 3 (публічний конструктор `Parcel` прибрано — несумісна зміна Java API, зростає MAJOR;
+поведінка CLI без `--details` не змінилася).
 Номер збірки CI (`github.run_number`) передається окремою властивістю `build.number`
 і з'являється лише у виводі `--version` після знака `+`.

@@ -10,7 +10,7 @@ import java.util.List;
  * Точка входу консольної програми «Доставлення посилок» (варіант 15).
  *
  * <p>Режими: {@code --help}, {@code --version} і звичайний запуск з
- * необов'язковими {@code --input <файл>} та {@code --output <файл>}.
+ * необов'язковими {@code --input <файл>}, {@code --output <файл>} та {@code --details}.
  */
 public final class Main {
 
@@ -27,11 +27,12 @@ public final class Main {
     private static final Path DEFAULT_OUTPUT = Path.of("out", "report.txt");
 
     private static final String USAGE = """
-            Використання: java -jar cppt-labs-1.0.0.jar [--help] [--version] [--input <файл>] [--output <файл>]
+            Використання: java -jar cppt-labs-<версія>.jar [--help] [--version] [--input <файл>] [--output <файл>] [--details]
               --help            показати цю довідку
               --version         показати версію і номер збірки
               --input <файл>    вхідний CSV (за замовчуванням data/input.csv)
               --output <файл>   файл звіту (за замовчуванням out/report.txt)
+              --details         додати розділ «Вартість і гарантований термін»
             Формат рядка: id;weightKg;city;deliveryDays;express
             Приклад:      UA-1001;2.50;Львів;2;false""";
 
@@ -69,6 +70,7 @@ public final class Main {
 
         Path input = DEFAULT_INPUT;
         Path output = DEFAULT_OUTPUT;
+        boolean details = false;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
@@ -76,6 +78,7 @@ public final class Main {
                     out.printf("%s%n", USAGE);
                     return EXIT_OK;
                 }
+                case "--details" -> details = true;
                 case "--input", "--output" -> {
                     if (i + 1 >= args.length || args[i + 1].isBlank()) {
                         err.printf("Помилка: після %s потрібно вказати шлях до файла%n", arg);
@@ -94,11 +97,12 @@ public final class Main {
                 }
             }
         }
-        return process(input, output, out, err);
+        return process(input, output, details, out, err);
     }
 
     /* Читає вхід, обчислює показники, друкує й зберігає один і той самий текст звіту. */
-    private static int process(Path input, Path output, PrintStream out, PrintStream err) {
+    private static int process(Path input, Path output, boolean details, PrintStream out,
+                               PrintStream err) {
         List<String> lines;
         try {
             lines = FileReport.readLines(input);
@@ -112,6 +116,10 @@ public final class Main {
 
         ParcelStatistics statistics = ParcelProcessor.process(lines);
         String report = ReportFormatter.format(statistics, String.valueOf(input));
+        // Без --details звіт побайтово збігається з попередніми версіями.
+        if (details) {
+            report = report + ReportFormatter.formatDetails(statistics);
+        }
         out.print(report);
 
         try {
