@@ -4,6 +4,86 @@
 Автор: Майструк Б. М., група КІ-302, підгрупа 1. Варіант 15 — «Доставлення посилок».
 
 [![CI](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml)
+[![Python checks](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/python.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/python.yml)
+
+## Лабораторна робота № 6 — Обробка даних засобами Python
+
+Окремий Python-пакет у теці [`python/`](python/): читає CSV варіанта 15 через `csv.DictReader`,
+перетворює значення на типи, рахує показники та записує детермінований звіт у UTF-8.
+Java-частина не змінювалась.
+
+```text
+python/
+├── pyproject.toml            пакет kzp-lab06 1.0.0, dev-залежності, CLI, pytest, ruff
+├── src/kzp_lab06/
+│   ├── errors.py             DataError
+│   ├── loader.py             читання CSV, перевірка заголовка, перетворення типів
+│   ├── analysis.py           відбір, агрегування, множина, summarize(*metrics, **labels)
+│   ├── reporting.py          текст звіту і запис через with + Path.open
+│   └── cli.py                аргументи, коди завершення, межа помилок
+├── tests/                    pytest: 52 тести
+├── data/parcels.csv          контрольний набір (7 записів)
+└── data/parcels-broken.csv   пошкоджений набір для сценарію помилки
+```
+
+**Формат CSV** (UTF-8, заголовок обов'язковий):
+
+| Поле | Тип після читання | Правило |
+|------|-------------------|---------|
+| `tracking` | `str` | непорожній, верхній регістр, унікальний |
+| `weight` | `float` | > 0 |
+| `city` | `str` | непорожнє, зайві пробіли стиснуто; може містити кому (у лапках) |
+| `status` | `str` | `created`, `in_transit` або `delivered` (регістр нормалізується) |
+| `days` | `int` | ≥ 0 |
+
+**Запуск (Windows, PowerShell):**
+
+```powershell
+cd python
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pytest
+.venv\Scripts\ruff check .
+.venv\Scripts\ruff format --check .
+.venv\Scripts\python -m kzp_lab06.cli data\parcels.csv reports\summary.txt
+```
+
+У macOS та Ubuntu замість `.venv\Scripts\` — `.venv/bin/`. Після активації середовища
+доступна й команда `kzp-lab06 data/parcels.csv reports/summary.txt`.
+
+Коди завершення: `0` — звіт записано; `1` — помилка даних (`DataError`, повідомлення з номером
+рядка в stderr); `2` — неправильні аргументи; `3` — звіт неможливо записати.
+
+**Звіт для `data/parcels.csv`:**
+
+```text
+Звіт: доставлення посилок (варіант 15)
+Вхідний файл: parcels.csv
+Записів: 7
+Середня вага, кг: 3.57
+Найдовша доставка: UA-3005 — 7 дн. (Дніпро)
+У дорозі (status = in_transit): 4
+  UA-3001 — Львів, 2.50 кг, 2 дн.
+  UA-3003 — Одеса, 12.40 кг, 5 дн.
+  UA-3005 — Дніпро, 1.10 кг, 7 дн.
+  UA-3007 — Харків, 0.01 кг, 3 дн.
+Кількість за містом:
+  Дніпро: 1
+  Київ, Оболонь: 1
+  Львів: 2
+  Одеса: 2
+  Харків: 1
+Міста (5): Дніпро; Київ, Оболонь; Львів; Одеса; Харків
+Посилки від 1.00 кг: 5; сумарна вага, кг: 24.20; сумарні дні: 21
+```
+
+CI: workflow `Python checks` (`.github/workflows/python.yml`) на Ubuntu, Windows і macOS запускає
+pytest, `ruff check`, `ruff format --check`, збирає wheel, ставить його в чисте середовище, перевіряє
+успішний і помилковий сценарії CLI та публікує артефакт `wheel-<ОС>-<номер запуску>`.
+Версія Python-пакета — `1.0.0`, Git-тег — `py-v1.0.0`.
+
+Звіти попередніх робіт: [`docs/lab01`](docs/lab01/REPORT.md), [`docs/lab02`](docs/lab02/REPORT.md),
+[`docs/lab03`](docs/lab03/REPORT.md), [`docs/lab04`](docs/lab04/REPORT.md), [`docs/lab05`](docs/lab05/REPORT.md).
 
 ## Лабораторна робота № 5 — Параметризоване сховище, винятки й CSV-експорт
 
@@ -58,9 +138,6 @@ Round-trip: так, списки рівні
 Порядок стовпців — сортування Java-імен полів (`city`, `dimensions`, `status`, `trackingNumber`,
 `weightKg`); назви — з `@CsvColumn`. Записи розділяються `System.lineSeparator()`: `\r\n` у Windows,
 `\n` в Ubuntu і macOS. Парсер читає обидва варіанти.
-
-Звіти попередніх робіт: [`docs/lab01`](docs/lab01/REPORT.md), [`docs/lab02`](docs/lab02/REPORT.md),
-[`docs/lab03`](docs/lab03/REPORT.md), [`docs/lab04`](docs/lab04/REPORT.md).
 
 ## Лабораторна робота № 4 — Stream API і функціональна обробка колекцій
 
@@ -315,6 +392,7 @@ java -jar target/cppt-labs-2.2.0.jar --input data/input.csv --output out/report.
 ```text
 .github/
   workflows/ci.yml            CI: verify на Ubuntu, Windows, macOS + JAR-артефакти
+  workflows/python.yml        CI Python: pytest, ruff, wheel, CLI на трьох ОС
   ISSUE_TEMPLATE/             форми feature.yml і bug.yml
   PULL_REQUEST_TEMPLATE.md    чек-лист Pull Request
 ai/                           ролі агентів ШІ (Менеджер, DevOps, Розробник, Валідатор, Документатор, Рецензент)
@@ -350,7 +428,9 @@ docs/lab01/REPORT.md          звіт до лабораторної робот�
 docs/lab02/REPORT.md          звіт до лабораторної роботи № 2
 docs/lab03/REPORT.md          звіт до лабораторної роботи № 3
 docs/lab04/REPORT.md          звіт до лабораторної роботи № 4
-REPORT.md                     звіт до лабораторної роботи № 5
+docs/lab05/REPORT.md          звіт до лабораторної роботи № 5
+REPORT.md                     звіт до лабораторної роботи № 6
+python/                       Python-пакет лабораторної роботи № 6
 ```
 
 ### Версії
@@ -360,5 +440,6 @@ REPORT.md                     звіт до лабораторної робот�
 поведінка CLI без `--details` не змінилася), `v2.1.0` — лабораторна робота № 4 (нові запити, прапорці й
 необов'язкове поле статусу; старий код і старі файли працюють як раніше — зростає MINOR), `v2.2.0` —
 лабораторна робота № 5 (сховище, CSV-експорт, поле габаритів; сумісні доповнення — зростає MINOR).
+Python-пакет має власну версію: `py-v1.0.0` — лабораторна робота № 6.
 Номер збірки CI (`github.run_number`) передається окремою властивістю `build.number`
 і з'являється лише у виводі `--version` після знака `+`.
