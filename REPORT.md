@@ -11,7 +11,7 @@
 - **Варіант:** 15 — «Доставлення посилок». Поля: `tracking,weight,city,status,days`;
   відбір — `status == "in_transit"`; словник — кількість за `city`; множина — міста;
   звіт — середня вага й найдовша доставка
-- **ОС:** Windows; локально Python _[вкажіть вивід `python --version`]_; у CI — Python 3.12 на Ubuntu, Windows і macOS
+- **ОС:** Windows; локально Python 3.12.10 (pytest 9.2.0, ruff 0.17.8); у CI — Python 3.12 на Ubuntu, Windows і macOS
 - **Рівень виконання:** 3 (завдання із зірочкою не виконувалось)
 - **Поріг і дата:** варіант 15 не має `threshold` і `reference_date`. Додаткова межа ваги
   для `summarize` задана в коді: `minimum_weight = 1.00` кг (включно).
@@ -270,7 +270,7 @@ weight="weight_total", days="days_total")`.
 ```text
 > .venv\Scripts\python -m pytest            52 passed
 > .venv\Scripts\ruff check .                All checks passed!
-> .venv\Scripts\ruff format --check .       N files already formatted
+> .venv\Scripts\ruff format --check .       13 files already formatted
 > .venv\Scripts\python -m build --wheel     dist\kzp_lab06-1.0.0-py3-none-any.whl
 > python -m venv .venv-wheel
 > .venv-wheel\Scripts\python -m pip install --no-deps dist\kzp_lab06-1.0.0-py3-none-any.whl
@@ -279,8 +279,6 @@ weight="weight_total", days="days_total")`.
 > .venv-wheel\Scripts\kzp-lab06 --version
 kzp-lab06 1.0.0
 ```
-
-_Звірте з власним запуском._
 
 - `ruff` налаштовано в `pyproject.toml`: `line-length = 100`, правила `E`, `F`, `W`, `B`, `UP`.
   Жодне правило не вимкнено.
@@ -305,8 +303,12 @@ Workflow `Python checks` (`.github/workflows/python.yml`), матриця `ubunt
 
 Java-workflow `CI` працює як раніше.
 
-- зелений запуск: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/<id>`
-- wheel-артефакти: `wheel-ubuntu-latest-<N>`, `wheel-windows-latest-<N>`, `wheel-macos-latest-<N>`
+- зелений запуск Python checks #4 для тега `py-v1.0.0` (коміт `30ba0e0` — злиття PR #54):
+  https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/50692493234
+- wheel-артефакти: `wheel-ubuntu-latest-4`, `wheel-windows-latest-4`, `wheel-macos-latest-4` (близько 9.5 KB)
+- у PR #54 пройшло 12 перевірок: Java `CI` і `Python checks` на трьох ОС
+- лог кроку «CLI error scenario» на windows-latest: `Помилка даних: Рядок 3: поле weight має бути
+  числом, отримано 'два' (причина: ValueError(...))`, `exit code: 1`
 - Git-тег: https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/releases/tag/py-v1.0.0
 
 | ОС | pytest | ruff check | ruff format | wheel | CLI 0 / 1 |
@@ -359,7 +361,9 @@ Pull Request: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/pull/54` (`C
 
 **Мій внесок:** самостійно спроєктував та реалізував модулі `errors`, `loader`, `analysis`, `reporting`, `cli`, налаштував `pyproject.toml` і workflow `python.yml`, підготував контрольний і пошкоджений CSV та написав 52 модульні тести; перевірив збірку wheel і запуск у чистому `venv`; вів розробку через GitHub Issues #46–#53 та Pull Request, поставив тег `py-v1.0.0`, виконав локальну перевірку через `pytest` і `ruff`, перевірив успішне проходження CI на Ubuntu, Windows і macOS та підготував `README.md` і цей звіт.
 
-**Редакційний процес:** усі зміни перевіряв локально
+**Редакційний процес:** усі зміни перевіряв локально через `pytest`, `ruff`, збірку пакета wheel і запуск у чистому віртуальному середовищі, контролював чистоту типізації та аналізував логи прогонів GitHub Actions.
+
+**Підтвердження:** я розумію весь поданий код і можу пояснити будь-який його рядок.
 
 
 ## 15. Відповіді на контрольні питання
