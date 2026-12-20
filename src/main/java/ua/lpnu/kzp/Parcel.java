@@ -2,6 +2,7 @@ package ua.lpnu.kzp;
 
 import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 
 /**
  * Спільний базовий тип посилки (варіант 15).
@@ -10,7 +11,9 @@ import java.util.Objects;
  * <ul>
  *   <li>{@code id} і {@code city} не {@code null} і не порожні;</li>
  *   <li>{@code weightKg} — скінченне число, більше за 0;</li>
- *   <li>{@code deliveryDays} — не менше 0 (0 — доставлено в той самий день).</li>
+ *   <li>{@code deliveryDays} — не менше 0 (0 — доставлено в той самий день);</li>
+ *   <li>{@code dimensions} — порожній рядок або габарити {@code ДxШxВ} у сантиметрах,
+ *       кожен вимір від 1 до 9999 (з лабораторної роботи № 5).</li>
  * </ul>
  * Відмінну поведінку (вартість, гарантований термін, обмеження ваги) визначають
  * підтипи {@link RegularParcel} і {@link ExpressParcel}. Ієрархія запечатана
@@ -27,6 +30,13 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     private final int deliveryDays;
     private final DeliveryKind kind;
     private final ParcelStatus status;
+    private final String dimensions;
+
+    /* Габарити ДxШxВ у см: кожен вимір — ціле від 1 до 9999 без ведучих нулів. */
+    private static final Pattern DIMENSIONS = Pattern.compile("[1-9]\\d{0,3}x[1-9]\\d{0,3}x[1-9]\\d{0,3}");
+
+    /** Значення габаритів, коли їх не задано. */
+    public static final String NO_DIMENSIONS = "";
 
     /**
      * Створює посилку після перевірки спільних інваріантів.
@@ -46,22 +56,48 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      */
     protected Parcel(String id, double weightKg, String city, int deliveryDays, DeliveryKind kind,
                      ParcelStatus status) {
+        // Не делегуємо до конструктора з габаритами: виклик конструктора, що кидає виняток,
+        // SpotBugs позначає як CT_CONSTRUCTOR_THROW. Перевірки — в аргументах, як і нижче.
+        this(validateId(id), validateCity(city), validateWeight(weightKg),
+                validateDeliveryDays(deliveryDays),
+                Objects.requireNonNull(kind, "kind не може бути null"),
+                Objects.requireNonNull(status, "status не може бути null"),
+                NO_DIMENSIONS, true);
+    }
+
+    /**
+     * Створює посилку з габаритами після перевірки спільних інваріантів.
+     *
+     * @param id ідентифікатор посилки, непорожній
+     * @param weightKg вага в кілограмах, скінченна і більша за 0
+     * @param city місто призначення, непорожнє
+     * @param deliveryDays термін доставлення в днях, не менше 0
+     * @param kind вид доставлення, який задає конкретний підтип
+     * @param status статус посилки
+     * @param dimensions габарити {@code ДxШxВ} у см або {@link #NO_DIMENSIONS}
+     * @throws NullPointerException якщо будь-який посилальний аргумент дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант
+     */
+    protected Parcel(String id, double weightKg, String city, int deliveryDays, DeliveryKind kind,
+                     ParcelStatus status, String dimensions) {
         // Порядок аргументів = порядок перевірок, як у лабораторній роботі № 2.
         this(validateId(id), validateCity(city), validateWeight(weightKg),
                 validateDeliveryDays(deliveryDays),
                 Objects.requireNonNull(kind, "kind не може бути null"),
-                Objects.requireNonNull(status, "status не може бути null"), true);
+                Objects.requireNonNull(status, "status не може бути null"),
+                validateDimensions(dimensions), true);
     }
 
     /* Присвоює вже перевірений стан; параметр validated лише відрізняє сигнатуру. */
     private Parcel(String id, String city, double weightKg, int deliveryDays, DeliveryKind kind,
-                   ParcelStatus status, boolean validated) {
+                   ParcelStatus status, String dimensions, boolean validated) {
         this.id = id;
         this.weightKg = weightKg;
         this.city = city;
         this.deliveryDays = deliveryDays;
         this.kind = kind;
         this.status = status;
+        this.dimensions = dimensions;
     }
 
     /**
@@ -135,10 +171,29 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      */
     public static Parcel create(DeliveryKind kind, String id, double weightKg, String city,
                                 int deliveryDays, ParcelStatus status) {
+        return create(kind, id, weightKg, city, deliveryDays, status, NO_DIMENSIONS);
+    }
+
+    /**
+     * Створює посилку підтипу, що відповідає виду доставлення, зі статусом і габаритами.
+     *
+     * @param kind вид доставлення
+     * @param id ідентифікатор посилки
+     * @param weightKg вага в кілограмах
+     * @param city місто призначення
+     * @param deliveryDays термін доставлення в днях
+     * @param status статус посилки
+     * @param dimensions габарити {@code ДxШxВ} у см або {@link #NO_DIMENSIONS}
+     * @return нова незмінна посилка
+     * @throws NullPointerException якщо будь-який посилальний аргумент дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант
+     */
+    public static Parcel create(DeliveryKind kind, String id, double weightKg, String city,
+                                int deliveryDays, ParcelStatus status, String dimensions) {
         Objects.requireNonNull(kind, "kind не може бути null");
         return switch (kind) {
-            case REGULAR -> new RegularParcel(id, weightKg, city, deliveryDays, status);
-            case EXPRESS -> new ExpressParcel(id, weightKg, city, deliveryDays, status);
+            case REGULAR -> new RegularParcel(id, weightKg, city, deliveryDays, status, dimensions);
+            case EXPRESS -> new ExpressParcel(id, weightKg, city, deliveryDays, status, dimensions);
         };
     }
 
@@ -150,12 +205,14 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      * базового типу та підтипу.
      *
      * <p>Шосте поле {@code status} необов'язкове: рядок із п'ятьма полями (формат
-     * лабораторних робіт № 1–3) отримує {@link ParcelStatus#DEFAULT}.
+     * лабораторних робіт № 1–3) отримує {@link ParcelStatus#DEFAULT}. Сьоме поле
+     * {@code dimensions} (лабораторна робота № 5) теж необов'язкове; без нього або з
+     * порожнім значенням габарити дорівнюють {@link #NO_DIMENSIONS}.
      *
-     * @param line рядок у форматі {@code id;weightKg;city;deliveryDays;express[;status]}
+     * @param line рядок у форматі {@code id;weightKg;city;deliveryDays;express[;status[;dimensions]]}
      * @return посилка підтипу {@link RegularParcel} або {@link ExpressParcel}
      * @throws NullPointerException якщо {@code line} дорівнює {@code null}
-     * @throws IllegalArgumentException якщо рядок порожній, має менше 5 або більше 6 полів,
+     * @throws IllegalArgumentException якщо рядок порожній, має менше 5 або більше 7 полів,
      *         містить нечислові значення, невідомий статус або порушує інваріанти
      */
     public static Parcel fromCsv(String line) {
@@ -179,8 +236,11 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         ParcelStatus status = fields.length > ParcelFields.STATUS
                 ? ParcelStatus.fromCsv(fields[ParcelFields.STATUS])
                 : ParcelStatus.DEFAULT;
+        String dimensions = fields.length > ParcelFields.DIMENSIONS
+                ? fields[ParcelFields.DIMENSIONS]
+                : NO_DIMENSIONS;
         return create(kind, fields[ParcelFields.ID], weightKg, fields[ParcelFields.CITY], deliveryDays,
-                status);
+                status, dimensions);
     }
 
     /**
@@ -261,6 +321,15 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     }
 
     /**
+     * Повертає габарити посилки.
+     *
+     * @return {@code ДxШxВ} у сантиметрах або {@link #NO_DIMENSIONS}, якщо їх не задано
+     */
+    public final String getDimensions() {
+        return dimensions;
+    }
+
+    /**
      * Повідомляє, чи це експрес-доставлення.
      *
      * @return {@code true} для {@link DeliveryKind#EXPRESS}
@@ -282,7 +351,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     }
 
     /**
-     * Порівнює посилки: однаковий підтип і однакові значення всіх полів, зокрема статусу.
+     * Порівнює посилки: однаковий підтип і однакові значення всіх полів, зокрема статусу й габаритів.
      *
      * <p>{@code getClass()} не дає вважати рівними звичайну й експрес-посилку з
      * однаковими полями: це різні відправлення з різним тарифом.
@@ -303,6 +372,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
                 && deliveryDays == parcel.deliveryDays
                 && status == parcel.status
                 && id.equals(parcel.id)
+                && dimensions.equals(parcel.dimensions)
                 && city.equals(parcel.city);
     }
 
@@ -313,7 +383,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      */
     @Override
     public final int hashCode() {
-        return Objects.hash(getClass(), id, weightKg, city, deliveryDays, status);
+        return Objects.hash(getClass(), id, weightKg, city, deliveryDays, status, dimensions);
     }
 
     /* Ідентифікатор: не null і не порожній. */
@@ -347,6 +417,16 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         return weightKg;
     }
 
+    /* Габарити: порожньо або ДxШxВ у см. Спільна перевірка для Parcel і ParcelRecord. */
+    static String validateDimensions(String dimensions) {
+        Objects.requireNonNull(dimensions, "dimensions не може бути null");
+        if (!dimensions.isEmpty() && !DIMENSIONS.matcher(dimensions).matches()) {
+            throw new IllegalArgumentException(
+                    "dimensions має бути у форматі ДxШxВ (см), отримано '%s'".formatted(dimensions));
+        }
+        return dimensions;
+    }
+
     /* Термін: не менше 0. */
     private static int validateDeliveryDays(int deliveryDays) {
         if (deliveryDays < 0) {
@@ -378,7 +458,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     /**
      * Будівник посилки: поля задаються за іменами, а не за позицією.
      *
-     * <p>{@link #build()} викликає {@link Parcel#of}, тому будівник не обходить
+     * <p>{@link #build()} викликає {@link Parcel#create}, тому будівник не обходить
      * жодної перевірки базового типу чи підтипу.
      */
     public static final class Builder {
@@ -389,6 +469,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         private int deliveryDays;
         private boolean express;
         private ParcelStatus status = ParcelStatus.DEFAULT;
+        private String dimensions = NO_DIMENSIONS;
 
         /* Створюється лише через Parcel.builder(). */
         private Builder() {
@@ -461,6 +542,17 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         }
 
         /**
+         * Задає габарити посилки.
+         *
+         * @param value {@code ДxШxВ} у см; за замовчуванням {@link Parcel#NO_DIMENSIONS}
+         * @return цей будівник
+         */
+        public Builder dimensions(String value) {
+            this.dimensions = value;
+            return this;
+        }
+
+        /**
          * Створює посилку потрібного підтипу з повною перевіркою.
          *
          * @return нова незмінна посилка
@@ -468,7 +560,8 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
          * @throws IllegalArgumentException якщо порушено інваріант
          */
         public Parcel build() {
-            return Parcel.of(id, weightKg, city, deliveryDays, express, status);
+            return Parcel.create(DeliveryKind.of(express), id, weightKg, city, deliveryDays, status,
+                    dimensions);
         }
     }
 }

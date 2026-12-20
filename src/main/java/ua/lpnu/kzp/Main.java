@@ -11,7 +11,7 @@ import java.util.List;
  *
  * <p>Режими: {@code --help}, {@code --version} і звичайний запуск з
  * необов'язковими {@code --input <файл>}, {@code --output <файл>}, {@code --details},
- * {@code --queries} та {@code --find <номер>}.
+ * {@code --queries}, {@code --find <номер>} та {@code --export <файл>}.
  */
 public final class Main {
 
@@ -28,7 +28,7 @@ public final class Main {
     private static final Path DEFAULT_OUTPUT = Path.of("out", "report.txt");
 
     private static final String USAGE = """
-            Використання: java -jar cppt-labs-<версія>.jar [--help] [--version] [--input <файл>] [--output <файл>] [--details] [--queries] [--find <номер>]
+            Використання: java -jar cppt-labs-<версія>.jar [--help] [--version] [--input <файл>] [--output <файл>] [--details] [--queries] [--find <номер>] [--export <файл>]
               --help            показати цю довідку
               --version         показати версію і номер збірки
               --input <файл>    вхідний CSV (за замовчуванням data/input.csv)
@@ -36,7 +36,8 @@ public final class Main {
               --details         додати розділ «Вартість і гарантований термін»
               --queries         додати розділ «Запити Stream API»
               --find <номер>    знайти посилку за номером (Optional)
-            Формат рядка: id;weightKg;city;deliveryDays;express[;status]
+              --export <файл>   зберегти коректні посилки в CSV (UTF-8) і перевірити round-trip
+            Формат рядка: id;weightKg;city;deliveryDays;express[;status[;dimensions]]
             Приклад:      UA-1001;2.50;Львів;2;false""";
 
     /* Забороняє створення екземплярів службового класу. */
@@ -76,6 +77,7 @@ public final class Main {
         boolean details = false;
         boolean queries = false;
         String findId = null;
+        Path export = null;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
@@ -92,6 +94,14 @@ public final class Main {
                     }
                     i++;
                     findId = args[i];
+                }
+                case "--export" -> {
+                    if (i + 1 >= args.length || args[i + 1].isBlank()) {
+                        err.printf("Помилка: після --export потрібно вказати шлях до CSV-файла%n");
+                        return EXIT_USAGE;
+                    }
+                    i++;
+                    export = Path.of(args[i]);
                 }
                 case "--input", "--output" -> {
                     if (i + 1 >= args.length || args[i + 1].isBlank()) {
@@ -111,7 +121,7 @@ public final class Main {
                 }
             }
         }
-        return process(input, output, new Sections(details, queries, findId), out, err);
+        return process(input, output, new Sections(details, queries, findId, export), out, err);
     }
 
     /* Читає вхід, обчислює показники, друкує й зберігає один і той самий текст звіту. */
@@ -130,7 +140,7 @@ public final class Main {
 
         ParcelStatistics statistics = ParcelProcessor.process(lines);
         String report = ReportFormatter.format(statistics, String.valueOf(input));
-        // Без --details, --queries і --find звіт побайтово збігається з попередніми версіями.
+        // Без --details, --queries, --find і --export звіт побайтово збігається з попередніми версіями.
         if (sections.details()) {
             report = report + ReportFormatter.formatDetails(statistics);
         }
@@ -139,6 +149,20 @@ public final class Main {
         }
         if (sections.findId() != null) {
             report = report + ReportFormatter.formatSearch(statistics, sections.findId());
+        }
+        if (sections.export() != null) {
+            List<ParcelRecord> records = statistics.parcels().stream()
+                    .map(ParcelRecord::from)
+                    .toList();
+            try {
+                ParcelCsvStore.RoundTrip check = ParcelCsvStore.exportAndVerify(sections.export(), records);
+                report = report + ReportFormatter.formatExport(String.valueOf(sections.export()), check);
+            } catch (DataStorageException exception) {
+                // Повідомлення операції + першопричина: жодна з них не губиться.
+                err.printf("Помилка CSV-експорту: %s%s%n", exception.getMessage(),
+                        exception.getCause() == null ? "" : " (причина: " + exception.getCause() + ")");
+                return EXIT_IO_ERROR;
+            }
         }
         out.print(report);
 
@@ -154,6 +178,6 @@ public final class Main {
     }
 
     /* Додаткові розділи звіту, вибрані аргументами командного рядка. */
-    private record Sections(boolean details, boolean queries, String findId) {
+    private record Sections(boolean details, boolean queries, String findId, Path export) {
     }
 }

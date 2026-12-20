@@ -5,6 +5,63 @@
 
 [![CI](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml)
 
+## Лабораторна робота № 5 — Параметризоване сховище, винятки й CSV-експорт
+
+Коректні посилки тепер зберігаються в `Repository<Parcel>`. Прапорець `--export <файл>`
+записує їх у CSV (UTF-8), читає файл назад і порівнює списки (round-trip). Звіт без
+`--export` **не змінився** (`Lab01CompatibilityTest` проходить).
+
+**Новий необов'язковий сьомий стовпець вхідного файла — габарити** `ДxШxВ` у см
+(`30x20x10`, кожен вимір 1–9999). Рядки з 5 або 6 полями читаються як раніше, габарити порожні.
+
+```text
+id;weightKg;city;deliveryDays;express[;status[;dimensions]]
+UA-3001;2.50;Львів;2;false;IN_TRANSIT;30x20x10
+```
+
+| Клас | Роль |
+|------|------|
+| `Repository<T>` | `add`, `all()` (незмінний знімок), `find(Predicate<? super T>)`, `size()` |
+| `@CsvColumn` | `@Retention(RUNTIME)`, `@Target(FIELD)`, `String value()` — текст заголовка |
+| `CsvExporter` | рефлексія: анотовані поля класу й суперкласів, сортування за Java-іменем, екранування, UTF-8 |
+| `CsvParser` | машина станів над усім документом: кома й перенесення всередині лапок — дані |
+| `ParcelRecord` | запис варіанта: `trackingNumber`, `weightKg`, `dimensions`, `city`, `status`; `fromFields` |
+| `ParcelCsvStore` | перевірка заголовка, імпорт із номером запису в помилці, `exportAndVerify` |
+| `DataStorageException` | checked-виняток; першопричина в `getCause()` |
+
+```text
+java -jar target/cppt-labs-2.2.0.jar --input data/parcels-lab05.csv --export out/parcels-lab05.csv
+...
+CSV-експорт (лаба № 5): out/parcels-lab05.csv
+--------------------------------------------
+Заголовок: місто,габарити,статус,номер,вага
+Записів у сховищі: 6
+Фізичних рядків у файлі: 7
+CSV-записів із заголовком: 7
+Відновлених об'єктів: 6
+Round-trip: так, списки рівні
+--------------------------------------------
+```
+
+Створений `out/parcels-lab05.csv`:
+
+```text
+місто,габарити,статус,номер,вага
+Львів,30x20x10,IN_TRANSIT,UA-3001,2.5
+"Київ, Оболонь",20x15x5,DELIVERED,UA-3002,0.75
+Одеса,60x40x40,CREATED,UA-3003,12.4
+"Харків ""Центр""",,IN_TRANSIT,UA-3004,5.2
+Дніпро,25x20x10,IN_TRANSIT,UA-3005,1.1
+Львів,40x30x20,DELIVERED,UA-3006,3.0
+```
+
+Порядок стовпців — сортування Java-імен полів (`city`, `dimensions`, `status`, `trackingNumber`,
+`weightKg`); назви — з `@CsvColumn`. Записи розділяються `System.lineSeparator()`: `\r\n` у Windows,
+`\n` в Ubuntu і macOS. Парсер читає обидва варіанти.
+
+Звіти попередніх робіт: [`docs/lab01`](docs/lab01/REPORT.md), [`docs/lab02`](docs/lab02/REPORT.md),
+[`docs/lab03`](docs/lab03/REPORT.md), [`docs/lab04`](docs/lab04/REPORT.md).
+
 ## Лабораторна робота № 4 — Stream API і функціональна обробка колекцій
 
 Обробка колекції посилок переведена з циклів на конвеєри Stream API. Основний звіт
@@ -37,7 +94,7 @@ UA-2001;2.50;Львів;2;false;IN_TRANSIT
 `LoopStreamEquivalenceTest` порівнює їх з копіями старих циклів.
 
 ```text
-java -jar target/cppt-labs-2.1.0.jar --input data/parcels-lab04.csv --queries --find UA-2003
+java -jar target/cppt-labs-2.2.0.jar --input data/parcels-lab04.csv --queries --find UA-2003
 ...
 Запити Stream API (лаба № 4)
 --------------------------------------------
@@ -52,8 +109,6 @@ java -jar target/cppt-labs-2.1.0.jar --input data/parcels-lab04.csv --queries --
 
 Порожні результати виводяться як «—», порожня статистика — `кількість=0 (немає даних)`,
 відсутній номер — `не знайдено`.
-
-Звіти попередніх робіт: [`docs/lab01/REPORT.md`](docs/lab01/REPORT.md), [`docs/lab02/REPORT.md`](docs/lab02/REPORT.md), [`docs/lab03/REPORT.md`](docs/lab03/REPORT.md).
 
 ## Лабораторна робота № 3 — Спадкування, інтерфейси й поліморфізм
 
@@ -85,7 +140,7 @@ java -jar target/cppt-labs-2.1.0.jar --input data/parcels-lab04.csv --queries --
 | рівність | однаковий підтип і всі поля; перевірено в `HashSet` і `HashMap` |
 
 ```text
-java -jar target/cppt-labs-2.1.0.jar --details
+java -jar target/cppt-labs-2.2.0.jar --details
 ...
 Вартість і гарантований термін (тарифи 2.0.0)
 --------------------------------------------
@@ -188,6 +243,7 @@ id;weightKg;city;deliveryDays;express
 | `deliveryDays` | int     | ціле, не менше 0                               |
 | `express`      | boolean | рівно `true` або `false`                       |
 | `status`       | enum    | необов'язкове (з лаби № 4): `CREATED`, `IN_TRANSIT` або `DELIVERED`; без нього — `CREATED` |
+| `dimensions`   | String  | необов'язкове (з лаби № 5): `ДxШxВ` у см, напр. `30x20x10`; без нього — порожньо |
 
 Приклад рядка: `UA-1001;2.50;Львів;2;false`. Рядка-заголовка у файлі немає.
 Повний приклад з коректними та навмисно хибними рядками — [`data/input.csv`](data/input.csv).
@@ -202,26 +258,27 @@ mvnw.cmd clean verify          # Windows
 ```
 
 `verify` виконує: компіляцію → тести JUnit 5 → пакування виконуваного JAR (maven-shade) → статичний аналіз SpotBugs.
-Результат: `target/cppt-labs-2.1.0.jar`.
+Результат: `target/cppt-labs-2.2.0.jar`.
 
 ### Запуск
 
 ```text
-java -jar target/cppt-labs-2.1.0.jar --help
-java -jar target/cppt-labs-2.1.0.jar --version
-java -jar target/cppt-labs-2.1.0.jar
-java -jar target/cppt-labs-2.1.0.jar --input data/input.csv --output out/report.txt
+java -jar target/cppt-labs-2.2.0.jar --help
+java -jar target/cppt-labs-2.2.0.jar --version
+java -jar target/cppt-labs-2.2.0.jar
+java -jar target/cppt-labs-2.2.0.jar --input data/input.csv --output out/report.txt
 ```
 
 | Аргумент          | Значення за замовчуванням | Опис                              |
 |-------------------|---------------------------|-----------------------------------|
 | `--help`          |                           | довідка                           |
-| `--version`       |                           | версія і номер збірки, напр. `2.1.0+local` або `2.1.0+42` з CI |
+| `--version`       |                           | версія і номер збірки, напр. `2.2.0+local` або `2.2.0+42` з CI |
 | `--input <файл>`  | `data/input.csv`          | вхідний CSV                       |
 | `--output <файл>` | `out/report.txt`          | файл звіту; каталог створюється автоматично |
 | `--details`       |                           | додати розділ «Вартість і гарантований термін» (лаба № 3) |
 | `--queries`       |                           | додати розділ «Запити Stream API» (лаба № 4) |
 | `--find <номер>`  |                           | знайти посилку за номером (лаба № 4) |
+| `--export <файл>` |                           | зберегти коректні посилки в CSV і перевірити round-trip (лаба № 5) |
 
 Коди завершення: `0` — успіх, `1` — помилка читання/запису файла, `2` — неправильні аргументи,
 `3` — у файлі немає жодного коректного запису (звіт усе одно записується).
@@ -263,6 +320,7 @@ java -jar target/cppt-labs-2.1.0.jar --input data/input.csv --output out/report.
 ai/                           ролі агентів ШІ (Менеджер, DevOps, Розробник, Валідатор, Документатор, Рецензент)
 data/input.csv                приклад вхідних даних
 data/parcels-lab04.csv        контрольний набір лаби № 4 (статуси, дубль номера, рівна вага)
+data/parcels-lab05.csv        контрольний набір лаби № 5 (габарити, кома й лапки в місті, хибний рядок)
 src/main/java/ua/lpnu/kzp/
   Main.java                   аргументи командного рядка, керування потоком
   Parcel.java                 абстрактний sealed базовий тип: інваріанти, фабрики, equals/hashCode
@@ -271,20 +329,28 @@ src/main/java/ua/lpnu/kzp/
   DeliveryKind.java           enum виду доставлення
   ParcelStatus.java           enum статусу посилки
   ParcelQueries.java          п'ять запитів Stream API і пошук через Optional
+  Repository.java             параметризоване сховище Repository<T>
+  CsvColumn.java              анотація CSV-стовпця
+  CsvExporter.java            універсальний рефлексивний CSV-експортер
+  CsvParser.java              документний CSV-парсер
+  ParcelRecord.java           плоский запис посилки для CSV (варіант 15)
+  ParcelCsvStore.java         імпорт ParcelRecord і перевірка round-trip
+  DataStorageException.java   виняток зберігання з першопричиною
   WeightDelivery.java         record із підсумковими показниками
   ParcelFields.java           формат CSV: роздільник, індекси полів, split
   ParcelProcessor.java        рядки → Parcel; помилки з номером рядка
-  ParcelStatistics.java       List<Parcel>, помилки, summary()
+  ParcelStatistics.java       Repository<Parcel>, помилки, summary()
   ReportFormatter.java        один текст звіту (Locale.ROOT, %n)
   FileReport.java             читання/запис файлів у UTF-8 через Path
   BuildInfo.java              версія + номер збірки з version.properties
 src/main/resources/version.properties   шаблон, який заповнює Maven
-src/test/java/ua/lpnu/kzp/    113 тестів JUnit 5 (82 з лаб № 1–3 + 31 новий)
+src/test/java/ua/lpnu/kzp/    159 тестів JUnit 5 (113 з лаб № 1–4 + 46 нових)
 src/test/resources/           еталонний звіт лаби № 1 для тесту сумісності
 docs/lab01/REPORT.md          звіт до лабораторної роботи № 1
 docs/lab02/REPORT.md          звіт до лабораторної роботи № 2
 docs/lab03/REPORT.md          звіт до лабораторної роботи № 3
-REPORT.md                     звіт до лабораторної роботи № 4
+docs/lab04/REPORT.md          звіт до лабораторної роботи № 4
+REPORT.md                     звіт до лабораторної роботи № 5
 ```
 
 ### Версії
@@ -292,6 +358,7 @@ REPORT.md                     звіт до лабораторної робот�
 Версія продукту — у `pom.xml` і Git-тегу (SemVer): `v1.0.0` — лабораторна робота № 1, `v1.1.0` — лабораторна робота № 2,
 `v2.0.0` — лабораторна робота № 3 (публічний конструктор `Parcel` прибрано — несумісна зміна Java API, зростає MAJOR;
 поведінка CLI без `--details` не змінилася), `v2.1.0` — лабораторна робота № 4 (нові запити, прапорці й
-необов'язкове поле статусу; старий код і старі файли працюють як раніше — зростає MINOR).
+необов'язкове поле статусу; старий код і старі файли працюють як раніше — зростає MINOR), `v2.2.0` —
+лабораторна робота № 5 (сховище, CSV-експорт, поле габаритів; сумісні доповнення — зростає MINOR).
 Номер збірки CI (`github.run_number`) передається окремою властивістю `build.number`
 і з'являється лише у виводі `--version` після знака `+`.

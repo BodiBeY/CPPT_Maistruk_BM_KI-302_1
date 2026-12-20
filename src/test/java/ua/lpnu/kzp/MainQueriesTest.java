@@ -66,6 +66,7 @@ class MainQueriesTest {
         String report = runAndRead();
         assertTrue(report.contains("Рядок 9: status має бути одним із CREATED, IN_TRANSIT, DELIVERED, отримано 'LOST'"),
                 report);
-        assertTrue(report.contains("Рядок 10: очікується не більше 6 полів, отримано 7"), report);
+        // Лаба № 5: сьоме поле — габарити, тож рядок 10 і далі відхиляється, але вже через формат 'x'.
+        assertTrue(report.contains("Рядок 10: dimensions має бути у форматі ДxШxВ (см), отримано 'x'"), report);
     }
 }
