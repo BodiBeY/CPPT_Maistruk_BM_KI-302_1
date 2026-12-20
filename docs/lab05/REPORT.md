@@ -1,7 +1,7 @@
-# Звіт до лабораторної роботи № 5
+﻿# Звіт до лабораторної роботи № 5
 
-Звіти попередніх робіт: [`docs/lab01`](docs/lab01/REPORT.md), [`docs/lab02`](docs/lab02/REPORT.md),
-[`docs/lab03`](docs/lab03/REPORT.md), [`docs/lab04`](docs/lab04/REPORT.md).
+Звіти попередніх робіт: [`docs/lab01`](../lab01/REPORT.md), [`docs/lab02`](../lab02/REPORT.md),
+[`docs/lab03`](../lab03/REPORT.md), [`docs/lab04`](../lab04/REPORT.md).
 
 ## 1. Тема, номер і варіант
 
