@@ -1,12 +1,12 @@
-# Опис Python-пакета лабораторної роботи № 6: метадані, залежності, CLI, pytest і ruff.
+# Опис Python-пакета лабораторних робіт № 6–7: метадані, залежності, CLI, pytest і ruff.
 [build-system]
 requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "kzp-lab06"
-version = "1.0.0"
-description = "CSV-звіт про доставлення посилок (варіант 15), курс КЗП"
+name = "kzp-lab07"
+version = "2.0.0"
+description = "Об'єктний CSV-звіт про доставлення посилок (варіант 15), курс КЗП"
 readme = "README.md"
 requires-python = ">=3.11"
 authors = [{ name = "Майструк Б. М." }]
@@ -21,7 +21,7 @@ dev = [
 ]
 
 [project.scripts]
-kzp-lab06 = "kzp_lab06.cli:main"
+kzp-lab07 = "kzp_lab07.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]

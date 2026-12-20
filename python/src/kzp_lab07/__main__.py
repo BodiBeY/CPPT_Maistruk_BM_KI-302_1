@@ -1,4 +1,4 @@
-"""Дозволяє запуск ``python -m kzp_lab06``."""
+"""Дозволяє запуск ``python -m kzp_lab07``."""
 
 from .cli import main
 
