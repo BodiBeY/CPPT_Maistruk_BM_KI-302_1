@@ -5,6 +5,56 @@
 
 [![CI](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml)
 
+## Лабораторна робота № 4 — Stream API і функціональна обробка колекцій
+
+Обробка колекції посилок переведена з циклів на конвеєри Stream API. Основний звіт
+**не змінився** (`Lab01CompatibilityTest` проходить); п'ять запитів виводяться з
+прапорцем `--queries`, пошук за номером — з `--find <номер>`.
+
+**Новий необов'язковий шостий стовпець CSV — статус** (`CREATED`, `IN_TRANSIT`, `DELIVERED`).
+Рядки з п'ятьма полями, як у `data/input.csv`, і далі коректні: статус за замовчуванням `CREATED`.
+
+```text
+id;weightKg;city;deliveryDays;express[;status]
+UA-2001;2.50;Львів;2;false;IN_TRANSIT
+```
+
+Запити — у класі `ParcelQueries` (без форматування консолі, вхідний список не змінюється):
+
+| № | Метод | Конвеєр | Результат |
+|---|-------|---------|-----------|
+| 1 | `inTransit` | `filter(status == IN_TRANSIT)` → `toList()` | `List<Parcel>` |
+| 2 | `cities` | `map(getCity)` → `distinct()` → `toList()` | `List<String>` |
+| 3 | `countByCity` | `collect(groupingBy(getCity, LinkedHashMap::new, counting()))` | `Map<String, Long>` |
+| 4 | `weightStatistics` | `collect(summarizingDouble(getWeightKg))` | `DoubleSummaryStatistics` |
+| 5 | `topByWeight` | `sorted(вага ↓, потім номер ↑)` → `limit(5)` → `toList()` | `List<Parcel>` |
+| — | `findById` | `filter(id)` → `findFirst()` | `Optional<Parcel>` |
+
+Компаратор top-5: `comparingDouble(getWeightKg).reversed().thenComparing(getId)` —
+`reversed()` стоїть до `thenComparing`, тому номери за однакової ваги йдуть за зростанням.
+
+Цикли `ParcelStatistics.summary()` і `ReportFormatter.formatDetails` теж замінено потоками;
+`LoopStreamEquivalenceTest` порівнює їх з копіями старих циклів.
+
+```text
+java -jar target/cppt-labs-2.1.0.jar --input data/parcels-lab04.csv --queries --find UA-2003
+...
+Запити Stream API (лаба № 4)
+--------------------------------------------
+1. У дорозі (filter): UA-2001, UA-2003, UA-2005, UA-2006
+2. Міста (map, distinct): Львів, Київ, Одеса, Харків, Дніпро
+3. Кількість за містом (groupingBy): Львів=2, Київ=2, Одеса=2, Харків=1, Дніпро=1
+4. Вага, кг (summarizingDouble): кількість=8, сума=35.65, мін=0.50, макс=12.40, середня=4.46
+5. Топ-5 за вагою (спадання, потім номер): UA-2003 (12.40), UA-2007 (8.00), UA-2004 (5.20), UA-2005 (5.20), UA-2001 (2.50)
+--------------------------------------------
+Пошук UA-2003 (Optional): знайдено — UA-2003: 12.40 кг, Одеса, 5 дн., звичайна, у дорозі
+```
+
+Порожні результати виводяться як «—», порожня статистика — `кількість=0 (немає даних)`,
+відсутній номер — `не знайдено`.
+
+Звіти попередніх робіт: [`docs/lab01/REPORT.md`](docs/lab01/REPORT.md), [`docs/lab02/REPORT.md`](docs/lab02/REPORT.md), [`docs/lab03/REPORT.md`](docs/lab03/REPORT.md).
+
 ## Лабораторна робота № 3 — Спадкування, інтерфейси й поліморфізм
 
 Посилка тепер — ієрархія типів. Формат входу й основний звіт **не змінилися**
@@ -35,7 +85,7 @@
 | рівність | однаковий підтип і всі поля; перевірено в `HashSet` і `HashMap` |
 
 ```text
-java -jar target/cppt-labs-2.0.0.jar --details
+java -jar target/cppt-labs-2.1.0.jar --details
 ...
 Вартість і гарантований термін (тарифи 2.0.0)
 --------------------------------------------
@@ -54,8 +104,6 @@ UA-1005    експрес      106.50      1  тариф експрес, 1 дн.
 Створення посилки: `Parcel.of(id, вага, місто, дні, express)`, `Parcel.fromCsv(рядок)`,
 `Parcel.builder()…build()` або напряму `new RegularParcel(…)` / `new ExpressParcel(…)`.
 `new Parcel(…)` більше неможливий — клас абстрактний.
-
-Звіти попередніх робіт: [`docs/lab01/REPORT.md`](docs/lab01/REPORT.md), [`docs/lab02/REPORT.md`](docs/lab02/REPORT.md).
 
 ## Лабораторна робота № 2 — Класи, record та інкапсуляція
 
@@ -139,6 +187,7 @@ id;weightKg;city;deliveryDays;express
 | `city`         | String  | непорожній                                     |
 | `deliveryDays` | int     | ціле, не менше 0                               |
 | `express`      | boolean | рівно `true` або `false`                       |
+| `status`       | enum    | необов'язкове (з лаби № 4): `CREATED`, `IN_TRANSIT` або `DELIVERED`; без нього — `CREATED` |
 
 Приклад рядка: `UA-1001;2.50;Львів;2;false`. Рядка-заголовка у файлі немає.
 Повний приклад з коректними та навмисно хибними рядками — [`data/input.csv`](data/input.csv).
@@ -153,24 +202,26 @@ mvnw.cmd clean verify          # Windows
 ```
 
 `verify` виконує: компіляцію → тести JUnit 5 → пакування виконуваного JAR (maven-shade) → статичний аналіз SpotBugs.
-Результат: `target/cppt-labs-2.0.0.jar`.
+Результат: `target/cppt-labs-2.1.0.jar`.
 
 ### Запуск
 
 ```text
-java -jar target/cppt-labs-2.0.0.jar --help
-java -jar target/cppt-labs-2.0.0.jar --version
-java -jar target/cppt-labs-2.0.0.jar
-java -jar target/cppt-labs-2.0.0.jar --input data/input.csv --output out/report.txt
+java -jar target/cppt-labs-2.1.0.jar --help
+java -jar target/cppt-labs-2.1.0.jar --version
+java -jar target/cppt-labs-2.1.0.jar
+java -jar target/cppt-labs-2.1.0.jar --input data/input.csv --output out/report.txt
 ```
 
 | Аргумент          | Значення за замовчуванням | Опис                              |
 |-------------------|---------------------------|-----------------------------------|
 | `--help`          |                           | довідка                           |
-| `--version`       |                           | версія і номер збірки, напр. `2.0.0+local` або `2.0.0+42` з CI |
+| `--version`       |                           | версія і номер збірки, напр. `2.1.0+local` або `2.1.0+42` з CI |
 | `--input <файл>`  | `data/input.csv`          | вхідний CSV                       |
 | `--output <файл>` | `out/report.txt`          | файл звіту; каталог створюється автоматично |
 | `--details`       |                           | додати розділ «Вартість і гарантований термін» (лаба № 3) |
+| `--queries`       |                           | додати розділ «Запити Stream API» (лаба № 4) |
+| `--find <номер>`  |                           | знайти посилку за номером (лаба № 4) |
 
 Коди завершення: `0` — успіх, `1` — помилка читання/запису файла, `2` — неправильні аргументи,
 `3` — у файлі немає жодного коректного запису (звіт усе одно записується).
@@ -211,12 +262,15 @@ java -jar target/cppt-labs-2.0.0.jar --input data/input.csv --output out/report.
   PULL_REQUEST_TEMPLATE.md    чек-лист Pull Request
 ai/                           ролі агентів ШІ (Менеджер, DevOps, Розробник, Валідатор, Документатор, Рецензент)
 data/input.csv                приклад вхідних даних
+data/parcels-lab04.csv        контрольний набір лаби № 4 (статуси, дубль номера, рівна вага)
 src/main/java/ua/lpnu/kzp/
   Main.java                   аргументи командного рядка, керування потоком
   Parcel.java                 абстрактний sealed базовий тип: інваріанти, фабрики, equals/hashCode
   RegularParcel.java          підтип: звичайне доставлення
   ExpressParcel.java          підтип: експрес-доставлення
   DeliveryKind.java           enum виду доставлення
+  ParcelStatus.java           enum статусу посилки
+  ParcelQueries.java          п'ять запитів Stream API і пошук через Optional
   WeightDelivery.java         record із підсумковими показниками
   ParcelFields.java           формат CSV: роздільник, індекси полів, split
   ParcelProcessor.java        рядки → Parcel; помилки з номером рядка
@@ -225,17 +279,19 @@ src/main/java/ua/lpnu/kzp/
   FileReport.java             читання/запис файлів у UTF-8 через Path
   BuildInfo.java              версія + номер збірки з version.properties
 src/main/resources/version.properties   шаблон, який заповнює Maven
-src/test/java/ua/lpnu/kzp/    82 тести JUnit 5 (34 з лаби № 1 + 25 з лаби № 2 + 23 нові)
+src/test/java/ua/lpnu/kzp/    113 тестів JUnit 5 (82 з лаб № 1–3 + 31 новий)
 src/test/resources/           еталонний звіт лаби № 1 для тесту сумісності
 docs/lab01/REPORT.md          звіт до лабораторної роботи № 1
 docs/lab02/REPORT.md          звіт до лабораторної роботи № 2
-REPORT.md                     звіт до лабораторної роботи № 3
+docs/lab03/REPORT.md          звіт до лабораторної роботи № 3
+REPORT.md                     звіт до лабораторної роботи № 4
 ```
 
 ### Версії
 
 Версія продукту — у `pom.xml` і Git-тегу (SemVer): `v1.0.0` — лабораторна робота № 1, `v1.1.0` — лабораторна робота № 2,
 `v2.0.0` — лабораторна робота № 3 (публічний конструктор `Parcel` прибрано — несумісна зміна Java API, зростає MAJOR;
-поведінка CLI без `--details` не змінилася).
+поведінка CLI без `--details` не змінилася), `v2.1.0` — лабораторна робота № 4 (нові запити, прапорці й
+необов'язкове поле статусу; старий код і старі файли працюють як раніше — зростає MINOR).
 Номер збірки CI (`github.run_number`) передається окремою властивістю `build.number`
 і з'являється лише у виводі `--version` після знака `+`.
