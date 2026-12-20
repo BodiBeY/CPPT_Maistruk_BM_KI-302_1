@@ -1,0 +1,41 @@
+# Опис Python-пакета лабораторної роботи № 6: метадані, залежності, CLI, pytest і ruff.
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kzp-lab06"
+version = "1.0.0"
+description = "CSV-звіт про доставлення посилок (варіант 15), курс КЗП"
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Майструк Б. М." }]
+# Runtime-залежностей немає: лише стандартна бібліотека.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+    "build>=1.2",
+]
+
+[project.scripts]
+kzp-lab06 = "kzp_lab06.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+exclude = ["build", "dist", ".venv", ".venv-*"]
+
+[tool.ruff.lint]
+# E/W — стиль PEP 8, F — помилки (невикористані імпорти тощо), B — типові баги, UP — сучасний синтаксис.
+select = ["E", "F", "W", "B", "UP"]

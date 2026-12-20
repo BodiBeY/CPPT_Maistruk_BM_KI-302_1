@@ -1,0 +1,8 @@
+tracking,weight,city,status,days
+UA-3001,2.50,Львів,in_transit,2
+UA-3002,0.75,"Київ, Оболонь",delivered,1
+UA-3003,12.40,Одеса,in_transit,5
+UA-3004,5.20,Львів,created,0
+UA-3005,1.10,Дніпро,in_transit,7
+UA-3006,3.00,Одеса,delivered,7
+UA-3007,0.01,Харків,in_transit,3
