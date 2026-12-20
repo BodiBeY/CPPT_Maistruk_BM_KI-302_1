@@ -1,0 +1,80 @@
+# Python-частина (лабораторна робота № 6): тести, ruff, wheel і перевірка CLI на трьох ОС.
+name: Python checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: python
+    # bash є і на Windows-runner (Git Bash), тож команди однакові для всіх ОС.
+    shell: bash
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: python/pyproject.toml
+
+      - name: Install project with dev dependencies
+        run: python -m pip install -e ".[dev]"
+
+      - name: Test
+        run: python -m pytest
+
+      - name: Lint
+        run: ruff check .
+
+      - name: Format check
+        run: ruff format --check .
+
+      - name: Build wheel
+        run: python -m build --wheel
+
+      # Wheel ставиться в окреме чисте середовище без dev-залежностей.
+      - name: Install wheel into clean venv
+        run: |
+          python -m venv .venv-wheel
+          if [ -x .venv-wheel/bin/python ]; then PY=.venv-wheel/bin/python; else PY=.venv-wheel/Scripts/python; fi
+          "$PY" -m pip install --no-deps dist/*.whl
+          echo "PY=$PY" >> "$GITHUB_ENV"
+
+      - name: CLI success scenario
+        run: |
+          "$PY" -m kzp_lab06.cli data/parcels.csv reports/wheel-summary.txt
+          cat reports/wheel-summary.txt
+
+      # Очікуваний код 1: пошкоджений CSV не має давати успішний порожній звіт.
+      - name: CLI error scenario
+        run: |
+          set +e
+          "$PY" -m kzp_lab06.cli data/parcels-broken.csv reports/broken.txt
+          code=$?
+          set -e
+          echo "exit code: $code"
+          test "$code" -eq 1
+          test ! -e reports/broken.txt
+
+      - name: Upload wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.os }}-${{ github.run_number }}
+          path: python/dist/*.whl
+          if-no-files-found: error

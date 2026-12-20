@@ -1,0 +1,18 @@
+# Віртуальні середовища відтворюються з pyproject.toml.
+.venv/
+.venv-*/
+
+# Результати збірки wheel.
+build/
+dist/
+*.egg-info/
+
+# Кеші інтерпретатора й інструментів.
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Звіти, які програма формує під час запуску.
+reports/*
+!reports/.gitkeep
