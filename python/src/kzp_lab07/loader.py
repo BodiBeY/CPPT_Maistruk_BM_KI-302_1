@@ -1,35 +1,21 @@
-"""Читання CSV і перетворення рядків на типізовані записи."""
+"""Читання CSV і перетворення рядків на об'єкти :class:`~kzp_lab07.models.Parcel`."""
 
 import csv
-import math
 from collections.abc import Iterable
 from pathlib import Path
-from typing import TypedDict
 
 from .errors import DataError
+from .models import Parcel, make_parcel
 
-#: Обов'язкові стовпці у порядку заголовка варіанта 15.
+#: Обов'язкові стовпці у порядку заголовка варіанта 15 (не змінились з лаби № 6).
 FIELDS: tuple[str, ...] = ("tracking", "weight", "city", "status", "days")
-
-#: Допустимі статуси після нормалізації (обрізання пробілів і нижній регістр).
-STATUSES: frozenset[str] = frozenset({"created", "in_transit", "delivered"})
-
-
-class Parcel(TypedDict):
-    """Запис посилки з уже перетвореними типами."""
-
-    tracking: str
-    weight: float
-    city: str
-    status: str
-    days: int
 
 
 def load_records(path: Path) -> list[Parcel]:
-    """Читає CSV-файл у UTF-8 і повертає перевірені записи у порядку файла.
+    """Читає CSV-файл у UTF-8 і повертає перевірені посилки у порядку файла.
 
-    Файл лише із заголовком дає порожній список. Файл без заголовка (порожній)
-    відхиляється, бо неможливо перевірити стовпці.
+    Файл лише із заголовком дає порожній список; порожній файл (без заголовка)
+    відхиляється.
 
     Raises:
         DataError: файл неможливо прочитати, заголовок або значення некоректні.
@@ -45,9 +31,7 @@ def load_records(path: Path) -> list[Parcel]:
 
 
 def parse_rows(lines: Iterable[str]) -> list[Parcel]:
-    """Розбирає CSV-текст (ітератор рядків) і перевіряє кожен запис.
-
-    Номер запису рахується від заголовка: заголовок — рядок 1, перший запис — рядок 2.
+    """Розбирає CSV і створює об'єкти; номер запису рахується від заголовка (рядок 1).
 
     Raises:
         DataError: порожній вхід, неправильний заголовок, відсутнє чи хибне значення,
@@ -58,18 +42,18 @@ def parse_rows(lines: Iterable[str]) -> list[Parcel]:
         raise DataError("CSV порожній: немає рядка заголовка")
     check_header(reader.fieldnames)
 
-    records: list[Parcel] = []
+    parcels: list[Parcel] = []
     first_seen: dict[str, int] = {}
     for row_number, row in enumerate(reader, start=2):
-        record = parse_row(row, row_number)
-        tracking = record["tracking"]
-        if tracking in first_seen:
+        parcel = build_parcel(row, row_number)
+        if parcel.tracking in first_seen:
             raise DataError(
-                f"Рядок {row_number}: tracking '{tracking}' уже є в рядку {first_seen[tracking]}"
+                f"Рядок {row_number}: tracking '{parcel.tracking}' уже є в рядку "
+                f"{first_seen[parcel.tracking]}"
             )
-        first_seen[tracking] = row_number
-        records.append(record)
-    return records
+        first_seen[parcel.tracking] = row_number
+        parcels.append(parcel)
+    return parcels
 
 
 def check_header(fieldnames: Iterable[str]) -> None:
@@ -87,32 +71,25 @@ def check_header(fieldnames: Iterable[str]) -> None:
         raise DataError(f"Заголовок CSV: невідомі стовпці {', '.join(extra)}")
 
 
-def parse_row(row: dict[str | None, str | None], row_number: int) -> Parcel:
-    """Перетворює один рядок ``DictReader`` на :class:`Parcel`.
+def build_parcel(row: dict[str | None, str | None], row_number: int) -> Parcel:
+    """Перетворює рядок ``DictReader`` на посилку потрібного підтипу.
+
+    Текст перетворюється на числа тут, а інваріанти перевіряє сама модель;
+    її ``ValueError`` загортається в :class:`DataError` з номером рядка.
 
     Raises:
-        DataError: зайві або відсутні значення, хибне число, недопустимий статус.
+        DataError: зайві або відсутні значення, хибне число, порушений інваріант.
     """
     # DictReader кладе зайві значення під ключ None, а відсутні заповнює None.
     if row.get(None):
         raise DataError(f"Рядок {row_number}: зайві значення {row[None]}")
     values = {name: _required(row, name, row_number) for name in FIELDS}
-
-    tracking = values["tracking"].upper()
-    city = " ".join(values["city"].split())
-    status = values["status"].lower()
-    if status not in STATUSES:
-        allowed = ", ".join(sorted(STATUSES))
-        raise DataError(
-            f"Рядок {row_number}: поле status має бути одним із {allowed}, отримано '{status}'"
-        )
     weight = _parse_float(values["weight"], "weight", row_number)
-    if not math.isfinite(weight) or weight <= 0:
-        raise DataError(f"Рядок {row_number}: поле weight має бути більшим за 0, отримано {weight}")
     days = _parse_int(values["days"], "days", row_number)
-    if days < 0:
-        raise DataError(f"Рядок {row_number}: поле days не може бути від'ємним, отримано {days}")
-    return Parcel(tracking=tracking, weight=weight, city=city, status=status, days=days)
+    try:
+        return make_parcel(values["tracking"], weight, values["city"], values["status"], days)
+    except ValueError as error:
+        raise DataError(f"Рядок {row_number}: {error}") from error
 
 
 def _required(row: dict[str | None, str | None], name: str, row_number: int) -> str:

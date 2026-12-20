@@ -36,7 +36,7 @@ def _use_utf8() -> None:
 def build_parser() -> argparse.ArgumentParser:
     """Створює парсер аргументів CLI."""
     parser = argparse.ArgumentParser(
-        prog="kzp-lab06",
+        prog="kzp-lab07",
         description="Звіт про доставлення посилок з CSV (варіант 15).",
     )
     parser.add_argument("input_csv", type=Path, help="вхідний CSV у UTF-8")
