@@ -200,11 +200,12 @@ Repository<Parcel> → List<ParcelRecord> → CsvExporter.write → файл UTF
 (`exportToDirectoryReportsErrorWithCause`):
 
 ```text
-Помилка CSV-експорту: Не вдалося записати CSV: out (причина: java.nio.file.FileSystemException: out: Is a directory)
+> java -jar target\cppt-labs-2.2.0.jar --export out
+Помилка CSV-експорту: Не вдалося записати CSV: out (причина: java.nio.file.AccessDeniedException: out)
 ```
 
-Це вивід у Linux. У Windows клас причини інший, найчастіше `AccessDeniedException`; тест перевіряє
-лише, що причина з пакета `java.nio.file`.
+Це вивід у Windows. У Linux причина інша: `FileSystemException: out: Is a directory`. Тому тест
+перевіряє лише, що причина з пакета `java.nio.file`.
 
 Помилки рядків вхідного файла, як і раніше, не зупиняють програму: рядок пропускається з
 причиною у звіті. Тому під час розбору вхідного `;`-формату лишився `IllegalArgumentException`,
@@ -252,13 +253,12 @@ Repository<Parcel> → List<ParcelRecord> → CsvExporter.write → файл UTF
 > java -jar target\cppt-labs-2.2.0.jar --input data\parcels-lab05.csv --export out\parcels-lab05.csv
 ```
 
-_Звірте з власним запуском._
-
 Рівень 3:
 
-- зелений CI: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/<id>`
-- артефакти: `jar-ubuntu-latest-<N>`, `jar-windows-latest-<N>`, `jar-macos-latest-<N>`
-- `--version` для JAR з артефакту: `2.2.0+<N>`
+- зелений CI #31 для тега `v2.2.0` (коміт `1026066` — злиття PR #45): https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/50682391673
+- артефакти: `jar-ubuntu-latest-31`, `jar-windows-latest-31`, `jar-macos-latest-31` (по 45.7 KB)
+- `--version` для JAR з артефакту: `2.2.0+31`
+- реліз `v2.2.0` з `cppt-labs-2.2.0.jar`
 - Git-тег: https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/releases/tag/v2.2.0
 
 | ОС | verify | тести | SpotBugs | JAR | роздільник рядків у CSV |
@@ -266,6 +266,10 @@ _Звірте з власним запуском._
 | ubuntu-latest | ✅ | 159/159 | 0 | ✅ | `\n` |
 | windows-latest | ✅ | 159/159 | 0 | ✅ | `\r\n` |
 | macos-latest | ✅ | 159/159 | 0 | ✅ | `\n` |
+
+Роздільник `\r\n` у Windows підтверджено локально: `Format-Hex out\parcels-lab05.csv` показує `0D 0A`
+наприкінці заголовка, а перші байти `D0 BC D1 96` («мі») — UTF-8 без BOM.
+Попередження GitHub про застарілі версії дій (Node.js 20, `setup-java@v4`) є в усіх запусках і не є помилками.
 
 **Версія `2.1.0` → `2.2.0`.** Додано класи, прапорець і необов'язкове поле; старі конструктори й
 фабрики `Parcel` лишились, старі файли читаються так само. За SemVer сумісне розширення — MINOR.
