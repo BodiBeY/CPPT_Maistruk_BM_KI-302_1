@@ -202,13 +202,11 @@ Comparator.comparingDouble(Parcel::getWeightKg)   // основний крите
 > java -jar target\cppt-labs-2.1.0.jar --input data\parcels-lab04.csv --queries --find UA-2003
 ```
 
-_Звірте з власним запуском._
-
 Рівень 3:
 
-- зелений CI: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/<id>`
-- артефакти: `jar-ubuntu-latest-<N>`, `jar-windows-latest-<N>`, `jar-macos-latest-<N>`
-- `--version` для JAR з артефакту: `2.1.0+<N>`
+- зелений CI #26 для тега `v2.1.0` (коміт `f0c149f` — злиття PR #35): https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/50559114940
+- артефакти: `jar-ubuntu-latest-26`, `jar-windows-latest-26`, `jar-macos-latest-26`
+- `--version` для JAR з артефакту: `2.1.0+26`
 - Git-тег: https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/releases/tag/v2.1.0
 
 | ОС | verify | тести | SpotBugs | JAR |
@@ -216,6 +214,9 @@ _Звірте з власним запуском._
 | ubuntu-latest | ✅ | 113/113 | 0 | ✅ |
 | windows-latest | ✅ | 113/113 | 0 | ✅ |
 | macos-latest | ✅ | 113/113 | 0 | ✅ |
+
+Попередження GitHub про застарілі версії дій (Node.js 20, `setup-java@v4`) є в усіх запусках
+і не є помилками збірки.
 
 **Версія `2.0.0` → `2.1.0`.** Додано новий клас, нові методи, прапорці й необов'язкове поле.
 Старий код компілюється (старі `Parcel.of`/`create`/конструктори лишились), старі файли
