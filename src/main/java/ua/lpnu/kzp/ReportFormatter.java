@@ -150,6 +150,27 @@ public final class ReportFormatter {
         return String.format(Locale.ROOT, "Пошук %s (Optional): %s%n", id, result);
     }
 
+    /**
+     * Будує розділ про CSV-експорт і перевірку round-trip (лабораторна робота № 5).
+     *
+     * @param path шлях до створеного CSV
+     * @param check підсумок експорту й читання назад
+     * @return текст розділу з роздільниками рядків поточної ОС
+     */
+    public static String formatExport(String path, ParcelCsvStore.RoundTrip check) {
+        StringBuilder text = new StringBuilder();
+        append(text, "CSV-експорт (лаба № 5): %s%n", path);
+        append(text, RULE);
+        append(text, "Заголовок: %s%n", check.header());
+        append(text, "Записів у сховищі: %d%n", check.stored());
+        append(text, "Фізичних рядків у файлі: %d%n", check.physicalLines());
+        append(text, "CSV-записів із заголовком: %d%n", check.csvRecords());
+        append(text, "Відновлених об'єктів: %d%n", check.restored());
+        append(text, "Round-trip: %s%n", check.equal() ? "так, списки рівні" : "НІ, списки відрізняються");
+        append(text, RULE);
+        return text.toString();
+    }
+
     /* Статистика ваги; для порожнього входу мінімум і максимум не виводяться (там ±Infinity). */
     private static String formatStatistics(DoubleSummaryStatistics stats) {
         if (stats.getCount() == 0) {
