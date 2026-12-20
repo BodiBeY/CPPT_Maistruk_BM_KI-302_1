@@ -10,7 +10,8 @@ import java.util.List;
  * Точка входу консольної програми «Доставлення посилок» (варіант 15).
  *
  * <p>Режими: {@code --help}, {@code --version} і звичайний запуск з
- * необов'язковими {@code --input <файл>}, {@code --output <файл>} та {@code --details}.
+ * необов'язковими {@code --input <файл>}, {@code --output <файл>}, {@code --details},
+ * {@code --queries} та {@code --find <номер>}.
  */
 public final class Main {
 
@@ -27,13 +28,15 @@ public final class Main {
     private static final Path DEFAULT_OUTPUT = Path.of("out", "report.txt");
 
     private static final String USAGE = """
-            Використання: java -jar cppt-labs-<версія>.jar [--help] [--version] [--input <файл>] [--output <файл>] [--details]
+            Використання: java -jar cppt-labs-<версія>.jar [--help] [--version] [--input <файл>] [--output <файл>] [--details] [--queries] [--find <номер>]
               --help            показати цю довідку
               --version         показати версію і номер збірки
               --input <файл>    вхідний CSV (за замовчуванням data/input.csv)
               --output <файл>   файл звіту (за замовчуванням out/report.txt)
               --details         додати розділ «Вартість і гарантований термін»
-            Формат рядка: id;weightKg;city;deliveryDays;express
+              --queries         додати розділ «Запити Stream API»
+              --find <номер>    знайти посилку за номером (Optional)
+            Формат рядка: id;weightKg;city;deliveryDays;express[;status]
             Приклад:      UA-1001;2.50;Львів;2;false""";
 
     /* Забороняє створення екземплярів службового класу. */
@@ -71,6 +74,8 @@ public final class Main {
         Path input = DEFAULT_INPUT;
         Path output = DEFAULT_OUTPUT;
         boolean details = false;
+        boolean queries = false;
+        String findId = null;
         for (int i = 0; i < args.length; i++) {
             String arg = args[i];
             switch (arg) {
@@ -79,6 +84,15 @@ public final class Main {
                     return EXIT_OK;
                 }
                 case "--details" -> details = true;
+                case "--queries" -> queries = true;
+                case "--find" -> {
+                    if (i + 1 >= args.length || args[i + 1].isBlank()) {
+                        err.printf("Помилка: після --find потрібно вказати номер посилки%n");
+                        return EXIT_USAGE;
+                    }
+                    i++;
+                    findId = args[i];
+                }
                 case "--input", "--output" -> {
                     if (i + 1 >= args.length || args[i + 1].isBlank()) {
                         err.printf("Помилка: після %s потрібно вказати шлях до файла%n", arg);
@@ -97,11 +111,11 @@ public final class Main {
                 }
             }
         }
-        return process(input, output, details, out, err);
+        return process(input, output, new Sections(details, queries, findId), out, err);
     }
 
     /* Читає вхід, обчислює показники, друкує й зберігає один і той самий текст звіту. */
-    private static int process(Path input, Path output, boolean details, PrintStream out,
+    private static int process(Path input, Path output, Sections sections, PrintStream out,
                                PrintStream err) {
         List<String> lines;
         try {
@@ -116,9 +130,15 @@ public final class Main {
 
         ParcelStatistics statistics = ParcelProcessor.process(lines);
         String report = ReportFormatter.format(statistics, String.valueOf(input));
-        // Без --details звіт побайтово збігається з попередніми версіями.
-        if (details) {
+        // Без --details, --queries і --find звіт побайтово збігається з попередніми версіями.
+        if (sections.details()) {
             report = report + ReportFormatter.formatDetails(statistics);
+        }
+        if (sections.queries()) {
+            report = report + ReportFormatter.formatQueries(statistics);
+        }
+        if (sections.findId() != null) {
+            report = report + ReportFormatter.formatSearch(statistics, sections.findId());
         }
         out.print(report);
 
@@ -131,5 +151,9 @@ public final class Main {
         out.printf("Звіт збережено: %s%n", output);
 
         return statistics.validCount() == 0 ? EXIT_NO_VALID_RECORDS : EXIT_OK;
+    }
+
+    /* Додаткові розділи звіту, вибрані аргументами командного рядка. */
+    private record Sections(boolean details, boolean queries, String findId) {
     }
 }

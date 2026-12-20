@@ -1,7 +1,10 @@
 package ua.lpnu.kzp;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Зберігає коректні посилки й повідомлення про пропущені рядки та обчислює показники.
@@ -43,25 +46,21 @@ public final class ParcelStatistics {
      * @return підсумок; для порожнього набору всі числа дорівнюють 0, а id порожній
      */
     public WeightDelivery summary() {
-        double totalWeightKg = 0.0;
-        int maxDays = -1;
-        String maxId = "";
-        int express = 0;
-        for (Parcel parcel : parcels) {
-            totalWeightKg += parcel.getWeightKg();
-            // Строга нерівність: за однакового терміну залишається перша посилка.
-            if (parcel.getDeliveryDays() > maxDays) {
-                maxDays = parcel.getDeliveryDays();
-                maxId = parcel.getId();
-            }
-            if (parcel.isExpress()) {
-                express++;
-            }
-        }
-        int count = parcels.size();
-        // Окремо обробляємо порожній набір, щоб не ділити на нуль.
-        double average = count == 0 ? 0.0 : totalWeightKg / count;
-        return new WeightDelivery(count, average, Math.max(maxDays, 0), maxId, express);
+        // Лаба № 4: цикл з ручними акумуляторами замінено трьома незалежними запитами.
+        DoubleSummaryStatistics weights = ParcelQueries.weightStatistics(parcels);
+        // Stream.max за однакових ключів повертає перший елемент — як строга нерівність у циклі.
+        Optional<Parcel> longest = parcels.stream()
+                .max(Comparator.comparingInt(Parcel::getDeliveryDays));
+        long express = parcels.stream()
+                .filter(Parcel::isExpress)
+                .count();
+        // getAverage() для порожнього набору дорівнює 0.0, тож ділення на нуль немає.
+        return new WeightDelivery(
+                Math.toIntExact(weights.getCount()),
+                weights.getAverage(),
+                longest.map(Parcel::getDeliveryDays).orElse(0),
+                longest.map(Parcel::getId).orElse(""),
+                Math.toIntExact(express));
     }
 
     /**
