@@ -5,9 +5,9 @@ from pathlib import Path
 import pytest
 from conftest import DATA_DIR
 
-from kzp_lab06.analysis import make_summary
-from kzp_lab06.loader import load_records
-from kzp_lab06.reporting import format_report, write_report
+from kzp_lab07.analysis import make_summary
+from kzp_lab07.loader import load_records
+from kzp_lab07.reporting import format_report, write_report
 
 EXPECTED = """Звіт: доставлення посилок (варіант 15)
 Вхідний файл: parcels.csv
@@ -27,6 +27,16 @@ EXPECTED = """Звіт: доставлення посилок (варіант 15
   Харків: 1
 Міста (5): Дніпро; Київ, Оболонь; Львів; Одеса; Харків
 Посилки від 1.00 кг: 5; сумарна вага, кг: 24.20; сумарні дні: 21
+Вартість доставлення, грн (delivery_cost):
+  за видом: експрес: 3; звичайна: 4
+  загальна: 873.83
+  найдорожча: UA-3004 — 218.00 (експрес)
+Середня вартість за містом, грн:
+  Дніпро: 83.80
+  Київ, Оболонь: 126.25
+  Львів: 172.75
+  Одеса: 131.60
+  Харків: 55.08
 """
 
 EXPECTED_EMPTY = """Звіт: доставлення посилок (варіант 15)
@@ -40,6 +50,12 @@ EXPECTED_EMPTY = """Звіт: доставлення посилок (варіа�
   —
 Міста (0): —
 Посилки від 1.00 кг: 0; сумарна вага, кг: 0.00; сумарні дні: 0
+Вартість доставлення, грн (delivery_cost):
+  за видом: —
+  загальна: 0.00
+  найдорожча: —
+Середня вартість за містом, грн:
+  —
 """
 
 
@@ -54,6 +70,7 @@ def test_report_does_not_depend_on_input_order() -> None:
     records = load_records(DATA_DIR / "parcels.csv")
     reversed_text = format_report(make_summary(list(reversed(records))), "parcels.csv")
     keep = [line for line in EXPECTED.splitlines() if not line.startswith("  UA-")]
+    # Найдорожча доставка не залежить від порядку, рядки «У дорозі» — залежать (порядок файла).
     assert [line for line in reversed_text.splitlines() if not line.startswith("  UA-")] == keep
 
 

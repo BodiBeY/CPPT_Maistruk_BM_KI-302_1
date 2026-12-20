@@ -1,12 +1,13 @@
-"""Тести читання й перетворення CSV."""
+"""Тести читання CSV і створення об'єктів (лаба № 7: записи — об'єкти, а не словники)."""
 
 from pathlib import Path
 
 import pytest
 from conftest import DATA_DIR, HEADER
 
-from kzp_lab06.errors import DataError
-from kzp_lab06.loader import load_records
+from kzp_lab07.errors import DataError
+from kzp_lab07.loader import load_records
+from kzp_lab07.models import ExpressParcel, RegularParcel
 
 
 def test_control_set_is_typed_and_ordered() -> None:
@@ -14,36 +15,34 @@ def test_control_set_is_typed_and_ordered() -> None:
     records = load_records(DATA_DIR / "parcels.csv")
 
     assert len(records) == 7
-    assert [record["tracking"] for record in records][:3] == ["UA-3001", "UA-3002", "UA-3003"]
+    assert [record.tracking for record in records][:3] == ["UA-3001", "UA-3002", "UA-3003"]
     first = records[0]
-    assert first == {
-        "tracking": "UA-3001",
-        "weight": 2.5,
-        "city": "Львів",
-        "status": "in_transit",
-        "days": 2,
-    }
-    assert isinstance(first["weight"], float)
-    assert isinstance(first["days"], int)
+    assert first == ExpressParcel("UA-3001", 2.5, "Львів", "in_transit", 2)
+    assert isinstance(first.weight, float)
+    assert isinstance(first.days, int)
+
+
+def test_subtype_is_chosen_by_days() -> None:
+    """До 2 днів включно — ExpressParcel, далі — RegularParcel; обидва підтипи є в наборі."""
+    records = load_records(DATA_DIR / "parcels.csv")
+    kinds = {record.tracking: type(record) for record in records}
+    assert kinds["UA-3001"] is ExpressParcel  # 2 дні — межа
+    assert kinds["UA-3004"] is ExpressParcel  # 0 днів
+    assert kinds["UA-3007"] is RegularParcel  # 3 дні
+    assert sum(1 for record in records if type(record) is ExpressParcel) == 3
 
 
 def test_quoted_comma_is_part_of_city() -> None:
     """Кома в лапках не розбиває поле: split(",") тут дав би 6 значень."""
     records = load_records(DATA_DIR / "parcels.csv")
-    assert records[1]["city"] == "Київ, Оболонь"
+    assert records[1].city == "Київ, Оболонь"
 
 
 def test_values_are_normalized(write_csv) -> None:
     """Пробіли обрізаються, tracking — верхній регістр, status — нижній."""
     path = write_csv(HEADER + " ua-1 , 1.5 ,  Нова   Каховка ,IN_TRANSIT, 3 \n")
     (record,) = load_records(path)
-    assert record == {
-        "tracking": "UA-1",
-        "weight": 1.5,
-        "city": "Нова Каховка",
-        "status": "in_transit",
-        "days": 3,
-    }
+    assert record == RegularParcel("UA-1", 1.5, "Нова Каховка", "in_transit", 3)
 
 
 def test_header_only_gives_empty_list(write_csv) -> None:
@@ -60,12 +59,12 @@ def test_zero_byte_file_is_rejected(write_csv) -> None:
 def test_boundary_values_are_accepted(write_csv) -> None:
     """Граничні значення: days = 0 і найменша додатна вага."""
     (record,) = load_records(write_csv(HEADER + "UA-1,0.01,Київ,created,0\n"))
-    assert record["days"] == 0
-    assert record["weight"] == 0.01
+    assert record.days == 0
+    assert record.weight == 0.01
 
 
 def test_bad_number_keeps_cause(write_csv) -> None:
-    """Хибне число: номер рядка, назва поля й першопричина ValueError."""
+    """Хибне число: номер рядка, назва поля й першопричина ValueError (як у лабі № 6)."""
     path = write_csv(HEADER + "UA-1,1.0,Київ,created,1\nUA-2,два,Львів,created,1\n")
     with pytest.raises(DataError) as info:
         load_records(path)
@@ -91,9 +90,10 @@ def test_bad_int_keeps_cause(write_csv) -> None:
     ],
 )
 def test_invalid_values(write_csv, line: str, message: str) -> None:
-    """Нуль, від'ємні числа, NaN і невідомий статус відхиляються."""
-    with pytest.raises(DataError, match=message):
+    """Нуль, від'ємні числа, NaN і невідомий статус відхиляє setter моделі; loader додає рядок."""
+    with pytest.raises(DataError, match="Рядок 2: " + message) as info:
         load_records(write_csv(HEADER + line + "\n"))
+    assert isinstance(info.value.__cause__, ValueError)
 
 
 def test_missing_column(write_csv) -> None:

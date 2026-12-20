@@ -1,4 +1,4 @@
-# Python-частина (лабораторна робота № 6): тести, ruff, wheel і перевірка CLI на трьох ОС.
+# Python-частина (лабораторні роботи № 6–7): тести, ruff, wheel і перевірка CLI на трьох ОС.
 name: Python checks
 
 on:
@@ -58,14 +58,14 @@ jobs:
 
       - name: CLI success scenario
         run: |
-          "$PY" -m kzp_lab06.cli data/parcels.csv reports/wheel-summary.txt
+          "$PY" -m kzp_lab07.cli data/parcels.csv reports/wheel-summary.txt
           cat reports/wheel-summary.txt
 
       # Очікуваний код 1: пошкоджений CSV не має давати успішний порожній звіт.
       - name: CLI error scenario
         run: |
           set +e
-          "$PY" -m kzp_lab06.cli data/parcels-broken.csv reports/broken.txt
+          "$PY" -m kzp_lab07.cli data/parcels-broken.csv reports/broken.txt
           code=$?
           set -e
           echo "exit code: $code"

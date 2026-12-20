@@ -6,7 +6,63 @@
 [![CI](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/ci.yml)
 [![Python checks](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/python.yml/badge.svg)](https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/workflows/python.yml)
 
+## Лабораторна робота № 7 — Об'єктно-орієнтована обробка даних у Python
+
+Пакет у теці [`python/`](python/) перейменовано на `kzp_lab07` (версія `2.0.0`, тег `py-v2.0.0`).
+Словникові записи замінено об'єктами; формат CSV і перші 18 рядків звіту не змінилися,
+у кінець звіту додано розділ про вартість доставлення.
+
+| Клас | Роль |
+|------|------|
+| `Parcel` | базова посилка: `tracking`, `city` (лише читання); `weight`, `days`, `status` — `@property` із setter-перевіркою; `__str__`, `__repr__`, `__eq__` |
+| `RegularParcel` | `delivery_cost() = 40 + 8·вага + 5·дні` |
+| `ExpressParcel` | термін ≤ 2 дн.; `delivery_cost() = 90 + 15·вага + 25·(2 − дні)` |
+| `CostedParcel` | `Protocol`: `tracking`, `city`, `delivery_cost()` — те, що потрібно аналізу вартості |
+| `WeightTotals`, `ReportSummary` | `@dataclass(frozen=True)` — незмінні підсумки |
+| `make_parcel` | фабрика: `days ≤ 2` → `ExpressParcel`, інакше `RegularParcel` (CSV-поля не змінились) |
+
+```text
+python/src/kzp_lab07/
+├── models.py      класи, Protocol, dataclass, фабрика
+├── loader.py      CSV → об'єкти, DataError з номером рядка
+├── analysis.py    обчислення через спільні методи, без перевірок підтипу
+├── reporting.py   звіт: частина лаби № 6 + вартість доставлення
+├── errors.py      DataError
+└── cli.py         kzp-lab07 <csv> <звіт>, коди 0/1/2/3
+```
+
+Нова частина звіту для `data/parcels.csv`:
+
+```text
+Вартість доставлення, грн (delivery_cost):
+  за видом: експрес: 3; звичайна: 4
+  загальна: 873.83
+  найдорожча: UA-3004 — 218.00 (експрес)
+Середня вартість за містом, грн:
+  Дніпро: 83.80
+  Київ, Оболонь: 126.25
+  Львів: 172.75
+  Одеса: 131.60
+  Харків: 55.08
+```
+
+```powershell
+cd python
+.venv\Scripts\python -m pip install -e ".[dev]"
+.venv\Scripts\python -m pytest            # 82 passed
+.venv\Scripts\ruff check .
+.venv\Scripts\ruff format --check .
+.venv\Scripts\python -m kzp_lab07.cli data\parcels.csv reports\summary.txt
+```
+
+`tests/test_compat.py` перевіряє, що перші 18 рядків звіту побайтово збігаються зі звітом
+версії `py-v1.0.0` (`tests/data/lab06-report.txt`).
+
+Звіти попередніх робіт: [`docs/lab01`](docs/lab01/REPORT.md) … [`docs/lab06`](docs/lab06/REPORT.md).
+
 ## Лабораторна робота № 6 — Обробка даних засобами Python
+
+> Команди цього розділу стосуються тега `py-v1.0.0` (пакет `kzp_lab06`); з лаби № 7 пакет називається `kzp_lab07`.
 
 Окремий Python-пакет у теці [`python/`](python/): читає CSV варіанта 15 через `csv.DictReader`,
 перетворює значення на типи, рахує показники та записує детермінований звіт у UTF-8.
@@ -81,9 +137,6 @@ CI: workflow `Python checks` (`.github/workflows/python.yml`) на Ubuntu, Windo
 pytest, `ruff check`, `ruff format --check`, збирає wheel, ставить його в чисте середовище, перевіряє
 успішний і помилковий сценарії CLI та публікує артефакт `wheel-<ОС>-<номер запуску>`.
 Версія Python-пакета — `1.0.0`, Git-тег — `py-v1.0.0`.
-
-Звіти попередніх робіт: [`docs/lab01`](docs/lab01/REPORT.md), [`docs/lab02`](docs/lab02/REPORT.md),
-[`docs/lab03`](docs/lab03/REPORT.md), [`docs/lab04`](docs/lab04/REPORT.md), [`docs/lab05`](docs/lab05/REPORT.md).
 
 ## Лабораторна робота № 5 — Параметризоване сховище, винятки й CSV-експорт
 
@@ -429,8 +482,9 @@ docs/lab02/REPORT.md          звіт до лабораторної робот�
 docs/lab03/REPORT.md          звіт до лабораторної роботи № 3
 docs/lab04/REPORT.md          звіт до лабораторної роботи № 4
 docs/lab05/REPORT.md          звіт до лабораторної роботи № 5
-REPORT.md                     звіт до лабораторної роботи № 6
-python/                       Python-пакет лабораторної роботи № 6
+docs/lab06/REPORT.md          звіт до лабораторної роботи № 6
+REPORT.md                     звіт до лабораторної роботи № 7
+python/                       Python-пакет лабораторних робіт № 6–7 (kzp_lab07)
 ```
 
 ### Версії
@@ -440,6 +494,7 @@ python/                       Python-пакет лабораторної роб�
 поведінка CLI без `--details` не змінилася), `v2.1.0` — лабораторна робота № 4 (нові запити, прапорці й
 необов'язкове поле статусу; старий код і старі файли працюють як раніше — зростає MINOR), `v2.2.0` —
 лабораторна робота № 5 (сховище, CSV-експорт, поле габаритів; сумісні доповнення — зростає MINOR).
-Python-пакет має власну версію: `py-v1.0.0` — лабораторна робота № 6.
+Python-пакет має власну версію: `py-v1.0.0` — лабораторна робота № 6, `py-v2.0.0` — лабораторна
+робота № 7 (записи стали об'єктами, пакет перейменовано — несумісна зміна API, тому MAJOR).
 Номер збірки CI (`github.run_number`) передається окремою властивістю `build.number`
 і з'являється лише у виводі `--version` після знака `+`.

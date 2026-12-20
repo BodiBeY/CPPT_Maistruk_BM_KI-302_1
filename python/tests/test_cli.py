@@ -8,7 +8,7 @@ from pathlib import Path
 from conftest import DATA_DIR, HEADER
 from test_reporting import EXPECTED
 
-from kzp_lab06.cli import EXIT_DATA_ERROR, EXIT_OK, EXIT_USAGE, EXIT_WRITE_ERROR, main
+from kzp_lab07.cli import EXIT_DATA_ERROR, EXIT_OK, EXIT_USAGE, EXIT_WRITE_ERROR, main
 
 
 def test_success_writes_report(tmp_path: Path, capsys) -> None:
@@ -63,11 +63,11 @@ def test_write_error(tmp_path: Path, capsys) -> None:
 
 
 def test_module_entry_point(tmp_path: Path) -> None:
-    """python -m kzp_lab06.cli працює як окремий процес і не виконує код під час імпорту."""
+    """python -m kzp_lab07.cli працює як окремий процес і не виконує код під час імпорту."""
     output = tmp_path / "summary.txt"
     src = Path(__file__).resolve().parent.parent / "src"
     completed = subprocess.run(
-        [sys.executable, "-m", "kzp_lab06.cli", str(DATA_DIR / "parcels.csv"), str(output)],
+        [sys.executable, "-m", "kzp_lab07.cli", str(DATA_DIR / "parcels.csv"), str(output)],
         capture_output=True,
         env={**os.environ, "PYTHONPATH": str(src)},
         check=False,
@@ -80,9 +80,9 @@ def test_import_has_no_side_effects(capsys) -> None:
     """Імпорт пакета нічого не друкує й не запускає CLI."""
     import importlib
 
-    import kzp_lab06.cli
+    import kzp_lab07.cli
 
-    importlib.reload(kzp_lab06.cli)
+    importlib.reload(kzp_lab07.cli)
     captured = capsys.readouterr()
     assert captured.out == ""
     assert captured.err == ""
