@@ -48,9 +48,10 @@ class ParcelFieldsTest {
     @Test
     void wrongFieldCountIsRejected() {
         assertEquals("очікується 5 полів, отримано 4", reasonFor("UA-1;1.0;Київ;1"));
-        // Лаба № 4: шосте поле (status) стало необов'язковим, тож «зайве» поле тепер сьоме.
-        assertEquals("очікується не більше 6 полів, отримано 7",
-                reasonFor("UA-1;1.0;Київ;1;true;IN_TRANSIT;x"));
+        // Лаба № 4: шосте поле (status) стало необов'язковим; лаба № 5: сьоме (dimensions) теж,
+        // тож «зайве» поле тепер восьме.
+        assertEquals("очікується не більше 7 полів, отримано 8",
+                reasonFor("UA-1;1.0;Київ;1;true;IN_TRANSIT;30x20x10;x"));
     }
 
     @Test
