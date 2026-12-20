@@ -1,0 +1,7 @@
+UA-3001;2.50;Львів;2;false;IN_TRANSIT;30x20x10
+UA-3002;0.75;Київ, Оболонь;1;true;DELIVERED;20x15x5
+UA-3003;12.40;Одеса;5;false;CREATED;60x40x40
+UA-3004;5.20;Харків "Центр";3;false;IN_TRANSIT;
+UA-3005;1.10;Дніпро;2;true;IN_TRANSIT;25x20x10
+UA-3006;3.00;Львів;4;false;DELIVERED;40x30x20
+UA-3007;1.00;Київ;1;false;IN_TRANSIT;30x20

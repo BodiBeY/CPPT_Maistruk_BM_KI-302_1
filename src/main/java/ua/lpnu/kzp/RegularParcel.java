@@ -49,7 +49,24 @@ public final class RegularParcel extends Parcel {
      * @throws IllegalArgumentException якщо порушено інваріант базового типу або вага завелика
      */
     public RegularParcel(String id, double weightKg, String city, int deliveryDays, ParcelStatus status) {
-        super(id, weightKg, city, deliveryDays, DeliveryKind.REGULAR, status);
+        this(id, weightKg, city, deliveryDays, status, Parcel.NO_DIMENSIONS);
+    }
+
+    /**
+     * Створює посилку із заданим статусом і габаритами (лабораторна робота № 5).
+     *
+     * @param id ідентифікатор посилки
+     * @param weightKg вага в кілограмах, не більше {@value #MAX_WEIGHT_KG}
+     * @param city місто призначення
+     * @param deliveryDays заявлений термін доставлення в днях
+     * @param status статус посилки
+     * @param dimensions габарити {@code ДxШxВ} у см або {@link Parcel#NO_DIMENSIONS}
+     * @throws NullPointerException якщо будь-який посилальний аргумент дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант базового типу або вага завелика
+     */
+    public RegularParcel(String id, double weightKg, String city, int deliveryDays, ParcelStatus status,
+                  String dimensions) {
+        super(id, weightKg, city, deliveryDays, DeliveryKind.REGULAR, status, dimensions);
         if (weightKg > MAX_WEIGHT_KG) {
             throw new IllegalArgumentException(String.format(Locale.ROOT,
                     "weightKg для звичайного доставлення не може перевищувати %.0f кг: '%.2f'",
