@@ -1,0 +1,10 @@
+UA-2001;2.50;Львів;2;false;IN_TRANSIT
+UA-2002;0.75;Київ;1;true;DELIVERED
+UA-2003;12.40;Одеса;5;false;IN_TRANSIT
+UA-2004;5.20;Львів;7;false;CREATED
+UA-2005;5.20;Київ;1;true;IN_TRANSIT
+UA-2006;1.10;Харків;3;false;IN_TRANSIT
+UA-2003;0.50;Дніпро;2;true;DELIVERED
+UA-2007;8.00;Одеса;4;false
+UA-2008;1.00;Львів;1;false;LOST
+UA-2009;1.00;Львів;1;false;IN_TRANSIT;x

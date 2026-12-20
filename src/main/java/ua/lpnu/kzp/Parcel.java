@@ -26,6 +26,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     private final String city;
     private final int deliveryDays;
     private final DeliveryKind kind;
+    private final ParcelStatus status;
 
     /**
      * Створює посилку після перевірки спільних інваріантів.
@@ -39,24 +40,28 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      * @param city місто призначення, непорожнє
      * @param deliveryDays термін доставлення в днях, не менше 0
      * @param kind вид доставлення, який задає конкретний підтип
-     * @throws NullPointerException якщо {@code id}, {@code city} або {@code kind} дорівнює {@code null}
+     * @param status статус посилки
+     * @throws NullPointerException якщо {@code id}, {@code city}, {@code kind} або {@code status} дорівнює {@code null}
      * @throws IllegalArgumentException якщо порушено інваріант
      */
-    protected Parcel(String id, double weightKg, String city, int deliveryDays, DeliveryKind kind) {
+    protected Parcel(String id, double weightKg, String city, int deliveryDays, DeliveryKind kind,
+                     ParcelStatus status) {
         // Порядок аргументів = порядок перевірок, як у лабораторній роботі № 2.
         this(validateId(id), validateCity(city), validateWeight(weightKg),
                 validateDeliveryDays(deliveryDays),
-                Objects.requireNonNull(kind, "kind не може бути null"), true);
+                Objects.requireNonNull(kind, "kind не може бути null"),
+                Objects.requireNonNull(status, "status не може бути null"), true);
     }
 
     /* Присвоює вже перевірений стан; параметр validated лише відрізняє сигнатуру. */
     private Parcel(String id, String city, double weightKg, int deliveryDays, DeliveryKind kind,
-                   boolean validated) {
+                   ParcelStatus status, boolean validated) {
         this.id = id;
         this.weightKg = weightKg;
         this.city = city;
         this.deliveryDays = deliveryDays;
         this.kind = kind;
+        this.status = status;
     }
 
     /**
@@ -73,7 +78,25 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      */
     public static Parcel of(String id, double weightKg, String city, int deliveryDays,
                             boolean express) {
-        return create(DeliveryKind.of(express), id, weightKg, city, deliveryDays);
+        return create(DeliveryKind.of(express), id, weightKg, city, deliveryDays, ParcelStatus.DEFAULT);
+    }
+
+    /**
+     * Створює посилку потрібного підтипу із заданим статусом.
+     *
+     * @param id ідентифікатор посилки
+     * @param weightKg вага в кілограмах
+     * @param city місто призначення
+     * @param deliveryDays термін доставлення в днях
+     * @param express {@code true} — {@link ExpressParcel}, інакше {@link RegularParcel}
+     * @param status статус посилки
+     * @return нова незмінна посилка
+     * @throws NullPointerException якщо {@code id}, {@code city} або {@code status} дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант базового типу чи підтипу
+     */
+    public static Parcel of(String id, double weightKg, String city, int deliveryDays,
+                            boolean express, ParcelStatus status) {
+        return create(DeliveryKind.of(express), id, weightKg, city, deliveryDays, status);
     }
 
     /**
@@ -88,16 +111,34 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      * @param weightKg вага в кілограмах
      * @param city місто призначення
      * @param deliveryDays термін доставлення в днях
-     * @return нова незмінна посилка
+     * @return нова незмінна посилка зі статусом {@link ParcelStatus#DEFAULT}
      * @throws NullPointerException якщо {@code kind}, {@code id} або {@code city} дорівнює {@code null}
      * @throws IllegalArgumentException якщо порушено інваріант
      */
     public static Parcel create(DeliveryKind kind, String id, double weightKg, String city,
                                 int deliveryDays) {
+        return create(kind, id, weightKg, city, deliveryDays, ParcelStatus.DEFAULT);
+    }
+
+    /**
+     * Створює посилку підтипу, що відповідає виду доставлення, із заданим статусом.
+     *
+     * @param kind вид доставлення
+     * @param id ідентифікатор посилки
+     * @param weightKg вага в кілограмах
+     * @param city місто призначення
+     * @param deliveryDays термін доставлення в днях
+     * @param status статус посилки
+     * @return нова незмінна посилка
+     * @throws NullPointerException якщо {@code kind}, {@code id}, {@code city} або {@code status} дорівнює {@code null}
+     * @throws IllegalArgumentException якщо порушено інваріант
+     */
+    public static Parcel create(DeliveryKind kind, String id, double weightKg, String city,
+                                int deliveryDays, ParcelStatus status) {
         Objects.requireNonNull(kind, "kind не може бути null");
         return switch (kind) {
-            case REGULAR -> new RegularParcel(id, weightKg, city, deliveryDays);
-            case EXPRESS -> new ExpressParcel(id, weightKg, city, deliveryDays);
+            case REGULAR -> new RegularParcel(id, weightKg, city, deliveryDays, status);
+            case EXPRESS -> new ExpressParcel(id, weightKg, city, deliveryDays, status);
         };
     }
 
@@ -108,11 +149,14 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      * {@link DeliveryKind#fromCsvFlag(String)}, а допустимі значення — конструктори
      * базового типу та підтипу.
      *
-     * @param line рядок у форматі {@code id;weightKg;city;deliveryDays;express}
+     * <p>Шосте поле {@code status} необов'язкове: рядок із п'ятьма полями (формат
+     * лабораторних робіт № 1–3) отримує {@link ParcelStatus#DEFAULT}.
+     *
+     * @param line рядок у форматі {@code id;weightKg;city;deliveryDays;express[;status]}
      * @return посилка підтипу {@link RegularParcel} або {@link ExpressParcel}
      * @throws NullPointerException якщо {@code line} дорівнює {@code null}
-     * @throws IllegalArgumentException якщо рядок порожній, має не 5 полів,
-     *         містить нечислові значення або порушує інваріанти
+     * @throws IllegalArgumentException якщо рядок порожній, має менше 5 або більше 6 полів,
+     *         містить нечислові значення, невідомий статус або порушує інваріанти
      */
     public static Parcel fromCsv(String line) {
         Objects.requireNonNull(line, "Рядок не може бути null");
@@ -120,14 +164,23 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
             throw new IllegalArgumentException("порожній рядок");
         }
         String[] fields = ParcelFields.split(line);
-        if (fields.length != ParcelFields.FIELD_COUNT) {
+        // Повідомлення для нестачі полів те саме, що в лабах № 1–3 (його містить еталонний звіт).
+        if (fields.length < ParcelFields.FIELD_COUNT) {
             throw new IllegalArgumentException("очікується %d полів, отримано %d"
                     .formatted(ParcelFields.FIELD_COUNT, fields.length));
+        }
+        if (fields.length > ParcelFields.MAX_FIELD_COUNT) {
+            throw new IllegalArgumentException("очікується не більше %d полів, отримано %d"
+                    .formatted(ParcelFields.MAX_FIELD_COUNT, fields.length));
         }
         double weightKg = parseWeight(fields[ParcelFields.WEIGHT_KG]);
         int deliveryDays = parseDeliveryDays(fields[ParcelFields.DELIVERY_DAYS]);
         DeliveryKind kind = DeliveryKind.fromCsvFlag(fields[ParcelFields.EXPRESS]);
-        return create(kind, fields[ParcelFields.ID], weightKg, fields[ParcelFields.CITY], deliveryDays);
+        ParcelStatus status = fields.length > ParcelFields.STATUS
+                ? ParcelStatus.fromCsv(fields[ParcelFields.STATUS])
+                : ParcelStatus.DEFAULT;
+        return create(kind, fields[ParcelFields.ID], weightKg, fields[ParcelFields.CITY], deliveryDays,
+                status);
     }
 
     /**
@@ -199,6 +252,15 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     }
 
     /**
+     * Повертає статус посилки.
+     *
+     * @return статус; для рядків CSV без шостого поля — {@link ParcelStatus#DEFAULT}
+     */
+    public final ParcelStatus getStatus() {
+        return status;
+    }
+
+    /**
      * Повідомляє, чи це експрес-доставлення.
      *
      * @return {@code true} для {@link DeliveryKind#EXPRESS}
@@ -220,7 +282,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
     }
 
     /**
-     * Порівнює посилки: однаковий підтип і однакові значення всіх полів.
+     * Порівнює посилки: однаковий підтип і однакові значення всіх полів, зокрема статусу.
      *
      * <p>{@code getClass()} не дає вважати рівними звичайну й експрес-посилку з
      * однаковими полями: це різні відправлення з різним тарифом.
@@ -239,6 +301,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         Parcel parcel = (Parcel) other;
         return Double.compare(weightKg, parcel.weightKg) == 0
                 && deliveryDays == parcel.deliveryDays
+                && status == parcel.status
                 && id.equals(parcel.id)
                 && city.equals(parcel.city);
     }
@@ -250,7 +313,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
      */
     @Override
     public final int hashCode() {
-        return Objects.hash(getClass(), id, weightKg, city, deliveryDays);
+        return Objects.hash(getClass(), id, weightKg, city, deliveryDays, status);
     }
 
     /* Ідентифікатор: не null і не порожній. */
@@ -325,6 +388,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         private String city;
         private int deliveryDays;
         private boolean express;
+        private ParcelStatus status = ParcelStatus.DEFAULT;
 
         /* Створюється лише через Parcel.builder(). */
         private Builder() {
@@ -386,6 +450,17 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
         }
 
         /**
+         * Задає статус посилки.
+         *
+         * @param value статус; за замовчуванням {@link ParcelStatus#DEFAULT}
+         * @return цей будівник
+         */
+        public Builder status(ParcelStatus value) {
+            this.status = value;
+            return this;
+        }
+
+        /**
          * Створює посилку потрібного підтипу з повною перевіркою.
          *
          * @return нова незмінна посилка
@@ -393,7 +468,7 @@ public abstract sealed class Parcel permits RegularParcel, ExpressParcel {
          * @throws IllegalArgumentException якщо порушено інваріант
          */
         public Parcel build() {
-            return Parcel.of(id, weightKg, city, deliveryDays, express);
+            return Parcel.of(id, weightKg, city, deliveryDays, express, status);
         }
     }
 }

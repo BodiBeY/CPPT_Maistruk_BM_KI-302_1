@@ -1,7 +1,9 @@
 package ua.lpnu.kzp;
 
+import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * Формує текст звіту один раз; той самий текст виводиться в консоль і у файл.
@@ -81,22 +83,85 @@ public final class ReportFormatter {
         append(details, RULE);
         append(details, "%-10s %-9s %9s %6s  %s%n", "Посилка", "Вид", "Грн", "Дн.", "Примітка");
         append(details, RULE);
-        double totalCost = 0.0;
-        int maxGuaranteed = 0;
         List<Parcel> parcels = statistics.parcels();
-        for (Parcel parcel : parcels) {
-            // Поліморфний виклик: реалізацію обирає фактичний підтип під час виконання.
-            double cost = parcel.deliveryCost();
-            int days = parcel.guaranteedDays();
-            totalCost += cost;
-            maxGuaranteed = Math.max(maxGuaranteed, days);
-            append(details, "%-10s %-9s %9.2f %6d  %s%n", parcel.getId(),
-                    parcel.getKind().label(), cost, days, tariffNote(parcel));
-        }
+        // Лаба № 4: рядки таблиці, сума й максимум — окремі потокові запити замість одного циклу.
+        // Поліморфні виклики: реалізацію обирає фактичний підтип під час виконання.
+        details.append(parcels.stream()
+                .map(parcel -> String.format(Locale.ROOT, "%-10s %-9s %9.2f %6d  %s%n",
+                        parcel.getId(), parcel.getKind().label(), parcel.deliveryCost(),
+                        parcel.guaranteedDays(), tariffNote(parcel)))
+                .collect(Collectors.joining()));
+        double totalCost = parcels.stream()
+                .mapToDouble(Parcel::deliveryCost)
+                .sum();
+        int maxGuaranteed = parcels.stream()
+                .mapToInt(Parcel::guaranteedDays)
+                .max()
+                .orElse(0);
         append(details, RULE);
         append(details, DECIMAL_ROW, "Загальна вартість, грн", totalCost);
         append(details, INT_ROW, "Макс. гарантований термін, дн.", maxGuaranteed);
         return details.toString();
+    }
+
+    /**
+     * Будує розділ «Запити Stream API» для режиму {@code --queries} (лабораторна робота № 4).
+     *
+     * <p>Самі обчислення виконує {@link ParcelQueries}; тут лише перетворення результатів
+     * на текст. Порожні результати позначаються «—», а порожня статистика — окремим рядком.
+     *
+     * @param statistics коректні посилки
+     * @return текст розділу з роздільниками рядків поточної ОС
+     */
+    public static String formatQueries(ParcelStatistics statistics) {
+        List<Parcel> parcels = statistics.parcels();
+        StringBuilder text = new StringBuilder();
+        append(text, "Запити Stream API (лаба № 4)%n");
+        append(text, RULE);
+        append(text, "1. У дорозі (filter): %s%n",
+                orDash(ParcelQueries.inTransit(parcels).stream().map(Parcel::getId).toList()));
+        append(text, "2. Міста (map, distinct): %s%n", orDash(ParcelQueries.cities(parcels)));
+        append(text, "3. Кількість за містом (groupingBy): %s%n",
+                orDash(ParcelQueries.countByCity(parcels).entrySet().stream()
+                        .map(entry -> entry.getKey() + "=" + entry.getValue())
+                        .toList()));
+        append(text, "4. Вага, кг (summarizingDouble): %s%n",
+                formatStatistics(ParcelQueries.weightStatistics(parcels)));
+        append(text, "5. Топ-%d за вагою (спадання, потім номер): %s%n", ParcelQueries.TOP_N,
+                orDash(ParcelQueries.topByWeight(parcels, ParcelQueries.TOP_N).stream()
+                        .map(parcel -> String.format(Locale.ROOT, "%s (%.2f)",
+                                parcel.getId(), parcel.getWeightKg()))
+                        .toList()));
+        append(text, RULE);
+        return text.toString();
+    }
+
+    /**
+     * Будує рядок результату пошуку за номером для режиму {@code --find}.
+     *
+     * @param statistics коректні посилки
+     * @param id номер посилки
+     * @return «знайдено — …» з першою посилкою або «не знайдено»
+     */
+    public static String formatSearch(ParcelStatistics statistics, String id) {
+        String result = ParcelQueries.findById(statistics.parcels(), id)
+                .map(parcel -> "знайдено — " + parcel + ", " + parcel.getStatus().label())
+                .orElse("не знайдено");
+        return String.format(Locale.ROOT, "Пошук %s (Optional): %s%n", id, result);
+    }
+
+    /* Статистика ваги; для порожнього входу мінімум і максимум не виводяться (там ±Infinity). */
+    private static String formatStatistics(DoubleSummaryStatistics stats) {
+        if (stats.getCount() == 0) {
+            return "кількість=0 (немає даних)";
+        }
+        return String.format(Locale.ROOT, "кількість=%d, сума=%.2f, мін=%.2f, макс=%.2f, середня=%.2f",
+                stats.getCount(), stats.getSum(), stats.getMin(), stats.getMax(), stats.getAverage());
+    }
+
+    /* Значення через кому або «—» для порожнього результату. */
+    private static String orDash(List<String> values) {
+        return values.isEmpty() ? NO_DATA : String.join(", ", values);
     }
 
     /*
