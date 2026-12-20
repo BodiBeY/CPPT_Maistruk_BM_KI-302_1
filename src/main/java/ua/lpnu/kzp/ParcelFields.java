@@ -5,8 +5,8 @@ import java.util.Optional;
 /**
  * Описує формат CSV-рядка посилки: роздільник, кількість і порядок полів.
  *
- * <p>Формат (варіант 15): {@code id;weightKg;city;deliveryDays;express}, наприклад
- * {@code UA-1001;2.50;Львів;2;false}.
+ * <p>Формат (варіант 15): {@code id;weightKg;city;deliveryDays;express[;status]}, наприклад
+ * {@code UA-1001;2.50;Львів;2;false} або {@code UA-2001;2.50;Львів;2;false;IN_TRANSIT}.
  *
  * <p>Починаючи з лабораторної роботи № 2 правила перевірки зосереджено в
  * {@link Parcel#fromCsv(String)} і конструкторі {@link Parcel}. Метод
@@ -15,7 +15,7 @@ import java.util.Optional;
  */
 public final class ParcelFields {
 
-    /** Кількість полів у коректному рядку. */
+    /** Кількість обов'язкових полів у коректному рядку. */
     public static final int FIELD_COUNT = 5;
     /** Індекс поля ідентифікатора посилки. */
     public static final int ID = 0;
@@ -27,6 +27,10 @@ public final class ParcelFields {
     public static final int DELIVERY_DAYS = 3;
     /** Індекс поля ознаки експрес-доставлення. */
     public static final int EXPRESS = 4;
+    /** Індекс необов'язкового поля статусу (лабораторна робота № 4). */
+    public static final int STATUS = 5;
+    /** Найбільша кількість полів: обов'язкові п'ять і необов'язковий статус. */
+    public static final int MAX_FIELD_COUNT = 6;
 
     private static final String SEPARATOR = ";";
 
