@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.DoubleSummaryStatistics;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Predicate;
 
 /**
  * Зберігає коректні посилки й повідомлення про пропущені рядки та обчислює показники.
@@ -15,7 +16,8 @@ import java.util.Optional;
  */
 public final class ParcelStatistics {
 
-    private final List<Parcel> parcels = new ArrayList<>();
+    // Лаба № 5: замість прямого List<Parcel> — параметризоване сховище.
+    private final Repository<Parcel> parcels = new Repository<>();
     private final List<String> errors = new ArrayList<>();
 
     /**
@@ -47,11 +49,12 @@ public final class ParcelStatistics {
      */
     public WeightDelivery summary() {
         // Лаба № 4: цикл з ручними акумуляторами замінено трьома незалежними запитами.
-        DoubleSummaryStatistics weights = ParcelQueries.weightStatistics(parcels);
+        List<Parcel> snapshot = parcels.all();
+        DoubleSummaryStatistics weights = ParcelQueries.weightStatistics(snapshot);
         // Stream.max за однакових ключів повертає перший елемент — як строга нерівність у циклі.
-        Optional<Parcel> longest = parcels.stream()
+        Optional<Parcel> longest = snapshot.stream()
                 .max(Comparator.comparingInt(Parcel::getDeliveryDays));
-        long express = parcels.stream()
+        long express = snapshot.stream()
                 .filter(Parcel::isExpress)
                 .count();
         // getAverage() для порожнього набору дорівнює 0.0, тож ділення на нуль немає.
@@ -87,7 +90,7 @@ public final class ParcelStatistics {
      * @return кількість днів або -1, якщо коректних записів немає
      */
     public int maxDeliveryDays() {
-        return parcels.isEmpty() ? -1 : summary().maxDeliveryDays();
+        return parcels.size() == 0 ? -1 : summary().maxDeliveryDays();
     }
 
     /**
@@ -111,10 +114,20 @@ public final class ParcelStatistics {
     /**
      * Повертає коректні посилки в порядку читання.
      *
-     * @return незмінна копія списку; самі посилки незмінні
+     * @return незмінний знімок сховища; самі посилки незмінні
      */
     public List<Parcel> parcels() {
-        return List.copyOf(parcels);
+        return parcels.all();
+    }
+
+    /**
+     * Повертає коректні посилки, що задовольняють умову.
+     *
+     * @param condition умова відбору
+     * @return незмінний список у порядку читання
+     */
+    public List<Parcel> find(Predicate<? super Parcel> condition) {
+        return parcels.find(condition);
     }
 
     /**
