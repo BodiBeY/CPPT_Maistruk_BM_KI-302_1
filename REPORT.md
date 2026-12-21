@@ -230,13 +230,12 @@ class CostedParcel(Protocol):
 > .venv-wheel\Scripts\kzp-lab07 --version   kzp-lab07 2.0.0
 ```
 
-_Звірте з власним запуском._
-
 Workflow `Python checks` змінився лише назвою модуля (`kzp_lab07.cli`). На трьох ОС він виконує
 pytest, ruff, збирання й встановлення wheel, CLI з кодами 0 і 1 та публікує артефакт `wheel-<ОС>-<N>`.
+Фінальний запуск — **Python checks #10** на `main` після злиття PR #62 (коміт `1ab02c7`): три зелені jobs за 45 с, артефакти по 13,1 KB.
 
-- зелений запуск: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/<id>`
-- wheel-артефакти: `wheel-ubuntu-latest-<N>`, `wheel-windows-latest-<N>`, `wheel-macos-latest-<N>`
+- зелений запуск: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/actions/runs/50697402507`
+- wheel-артефакти: `wheel-ubuntu-latest-10`, `wheel-windows-latest-10`, `wheel-macos-latest-10`
 - Git-тег: https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/releases/tag/py-v2.0.0
 
 | ОС | pytest | ruff | wheel | CLI 0 / 1 |
@@ -288,7 +287,12 @@ Pull Request: `https://github.com/BodiBeY/CPPT_Maistruk_BM_KI-302_1/pull/62` (`C
 
 **Виправлені помилки:** перша версія `make_summary` мала `# type: ignore` у конструюванні `WeightTotals` — їх прибрано. Коментар у `loader.py` спершу мав подвійний зворотний слеш (`\\n`) — виправлено. `ruff format` переформатував виклик `min(...)` в `analysis.py`.
 
-**Мій внесок:** самостійно спроєктував та реалізував `models.py`, переписав `loader`, `analysis`, `reporting` на об'єкти; написав `test_models.py` і `test_compat.py`, переніс попередні тести на об'єкти та зберіг звіт `py-v1.0.0` як еталон; виконав перейменування пакета через `git mv`, оновив
+**Мій внесок:** самостійно спроєктував та реалізував `models.py`, переписав `loader`, `analysis`, `reporting` на об'єкти; написав `test_models.py` і `test_compat.py`, переніс попередні тести на об'єкти та зберіг звіт `py-v1.0.0` як еталон; виконав перейменування пакета через `git mv`, оновив workflow і `pyproject.toml`, перевірив збірку wheel у чистому `venv`; вів розробку через GitHub Issues #55–#61 та Pull Request #62, поставив тег `py-v2.0.0`, виконав локальну перевірку, проаналізував результати CI та підготував `README.md` і цей звіт.
+
+**Редакційний процес:** усі зміни перевіряв локально через `pytest` (82 тести), `ruff` і збірку пакета wheel у чистому віртуальному середовищі, звіряв перші 18 рядків звіту з еталоном `py-v1.0.0`, контролював відсутність `isinstance` в `analysis` та аналізував логи прогонів GitHub Actions.
+
+**Підтвердження:** я розумію весь поданий код і можу пояснити будь-який його рядок.
+
 
 ## 12. Відповіді на контрольні питання
 
